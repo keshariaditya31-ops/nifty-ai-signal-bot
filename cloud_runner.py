@@ -11,20 +11,30 @@ STATE_FILE = "bot_state.json"
 MAX_SIGNALS_PER_DAY = 999
 COOLDOWN_MINUTES = 5
 
+
 def load_state(today_str):
     if os.path.exists(STATE_FILE):
         try:
             with open(STATE_FILE, "r") as f:
                 state = json.load(f)
             if state.get("date") == today_str:
+                state.setdefault("morning_alert_sent", False)
                 return state
         except Exception:
             pass
-    return {"date": today_str, "signals_sent": 0, "last_signal_ts": None, "last_candle_ts": None}
+    return {
+        "date": today_str,
+        "morning_alert_sent": False,
+        "signals_sent": 0,
+        "last_signal_ts": None,
+        "last_candle_ts": None,
+    }
+
 
 def save_state(state):
     with open(STATE_FILE, "w") as f:
         json.dump(state, f, indent=2)
+
 
 def build_15m_from_5m(candles_5m):
     grouped = {}
@@ -44,6 +54,7 @@ def build_15m_from_5m(candles_5m):
             grouped[bucket_key][5] += c[5]
     return list(grouped.values())
 
+
 def build_1d_from_5m(candles_5m):
     daily = {}
     for c in candles_5m:
@@ -56,6 +67,7 @@ def build_1d_from_5m(candles_5m):
             daily[day][4] = c[4]
             daily[day][5] += c[5]
     return list(daily.values())
+
 
 def run_single_cloud_check():
     now_ist = datetime.now(IST)
@@ -101,9 +113,26 @@ def run_single_cloud_check():
     snap = result.get("market_snapshot", {})
     candle_ts = snap.get("timestamp")
     spot = snap.get("spot_price", "N/A")
+    pdh = snap.get("pdh", "N/A")
+    pdl = snap.get("pdl", "N/A")
+
+    # Send one-time morning startup confirmation alert after 9:30 AM IST
+    if not state.get("morning_alert_sent", False):
+        morning_msg = (
+            f"🟢 <b>GOOD MORNING ADI — NIFTY AI BOT IS LIVE!</b>\n"
+            f"🕒 <b>Started At:</b> {now_ist.strftime('%d %b %Y, %I:%M %p')} IST\n"
+            f"📍 <b>NIFTY Spot:</b> {spot}\n"
+            f"📈 <b>PDH:</b> {pdh} | 📉 <b>PDL:</b> {pdl}\n"
+            f"🎯 <b>Mode:</b> 1-Step ITM Hybrid Scalper (9:30 AM – 3:00 PM)\n\n"
+            f"✅ <i>Angel One live feed & Gemini AI filter active. Scanning every 5 mins...</i>"
+        )
+        if send_telegram_message(morning_msg):
+            state["morning_alert_sent"] = True
+            print("☀️ Morning startup confirmation sent to Telegram.")
 
     if candle_ts and candle_ts == state.get("last_candle_ts"):
         print(f"⏭️ Candle {candle_ts} already checked.")
+        save_state(state)
         return
 
     state["last_candle_ts"] = candle_ts
@@ -132,6 +161,7 @@ def run_single_cloud_check():
                 print(f"🚨 ALERT SENT! Count today: {state['signals_sent']}/{MAX_SIGNALS_PER_DAY}")
 
     save_state(state)
+
 
 if __name__ == "__main__":
     run_single_cloud_check()
