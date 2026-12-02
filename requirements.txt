@@ -1,0 +1,7 @@
+smartapi-python
+pyotp
+logzero
+websocket-client
+python-dotenv
+google-genai
+requests

@@ -1,0 +1,45 @@
+name: NIFTY AI Signal Bot (Cloud Runner)
+
+on:
+  schedule:
+    # Monday se Friday har 5 minute mein chalega (UTC 03:55 se 09:35 = IST 09:25 AM se 03:05 PM)
+    - cron: '*/5 3-9 * * 1-5'
+  workflow_dispatch: # Manual "Run workflow" button ke liye
+
+permissions:
+  contents: write
+
+jobs:
+  run-signal-bot:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run NIFTY AI Signal Check
+        env:
+          ANGEL_API_KEY: ${{ secrets.ANGEL_API_KEY }}
+          ANGEL_CLIENT_ID: ${{ secrets.ANGEL_CLIENT_ID }}
+          ANGEL_MPIN: ${{ secrets.ANGEL_MPIN }}
+          ANGEL_TOTP_SECRET: ${{ secrets.ANGEL_TOTP_SECRET }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python cloud_runner.py
+
+      - name: Save daily state
+        run: |
+          git config --local user.email "bot@nifty-signal.local"
+          git config --local user.name "NiftySignalBot"
+          git add bot_state.json || true
+          git commit -m "Update daily signal state" || exit 0
+          git push
