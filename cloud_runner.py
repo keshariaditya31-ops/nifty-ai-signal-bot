@@ -8,8 +8,8 @@ from telegram_notifier import send_telegram_message, format_trade_alert
 
 IST = timezone(timedelta(hours=5, minutes=30))
 STATE_FILE = "bot_state.json"
-MAX_SIGNALS_PER_DAY = 3
-COOLDOWN_MINUTES = 20
+MAX_SIGNALS_PER_DAY = 999
+COOLDOWN_MINUTES = 5
 
 def load_state(today_str):
     if os.path.exists(STATE_FILE):
