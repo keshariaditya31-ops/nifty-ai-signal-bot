@@ -52,7 +52,7 @@ def calc_ema(values: list, period: int) -> float:
     if not values:
         return 0.0
     if len(values) < period:
-        return sum(values) / len(values)
+        return round(sum(values) / len(values), 2)
     k = 2.0 / (period + 1)
     ema = sum(values[:period]) / period
     for v in values[period:]:
@@ -82,6 +82,11 @@ def calc_rsi(closes: list, period: int = 14) -> float:
     return round(100.0 - (100.0 / (1.0 + rs)), 2)
 
 
+# Aliases for backtest.py compatibility
+calculate_ema = calc_ema
+calculate_rsi = calc_rsi
+
+
 def calc_intraday_vwap_proxy(candles_5m: list) -> float:
     today_prefix = candles_5m[-1][0][:10]
     today_candles = [c for c in candles_5m if c[0].startswith(today_prefix)]
@@ -99,6 +104,23 @@ def calc_intraday_vwap_proxy(candles_5m: list) -> float:
     return round(cum_pv / cum_vol, 2) if cum_vol > 0 else round(candles_5m[-1][4], 2)
 
 
+def filter_closed_5m_candles(candles_5m: list, now_ist: datetime) -> list:
+    """Drops the last candle if its 5-minute bar has not finished closing yet."""
+    if not candles_5m:
+        return candles_5m
+    try:
+        last_ts_str = candles_5m[-1][0]
+        candle_start = datetime.fromisoformat(last_ts_str)
+        if candle_start.tzinfo is None:
+            candle_start = candle_start.replace(tzinfo=IST)
+        candle_close_time = candle_start + timedelta(minutes=5)
+        if now_ist < candle_close_time:
+            return candles_5m[:-1]
+    except Exception:
+        pass
+    return candles_5m
+
+
 def evaluate_market(candles_5m: list, candles_15m: list, candles_1d: list, check_time: bool = True) -> dict:
     now_ist = datetime.now(IST)
     if check_time:
@@ -110,36 +132,40 @@ def evaluate_market(candles_5m: list, candles_15m: list, candles_1d: list, check
                 "market_snapshot": {},
             }
 
-    if len(candles_5m) < 15 or len(candles_15m) < 10:
+    # Ensure only fully closed 5m candles are evaluated
+    closed_5m = filter_closed_5m_candles(candles_5m, now_ist)
+
+    if len(closed_5m) < 22 or len(candles_15m) < 10:
         return {
             "status": "NO_TRADE",
-            "reason": "Insufficient candles for indicator calculation",
+            "reason": "Insufficient closed candles for indicator calculation",
             "market_snapshot": {},
         }
 
-    last_c = candles_5m[-1]
-    prev_1 = candles_5m[-2]
-    prev_4 = candles_5m[-5:-1]
-    swing_7 = candles_5m[-8:-1]
+    last_c = closed_5m[-1]
+    prev_1 = closed_5m[-2]
+    prev_4 = closed_5m[-5:-1]
+    swing_7 = closed_5m[-8:-1]
 
     ts = last_c[0]
     c_open, c_high, c_low, spot = float(last_c[1]), float(last_c[2]), float(last_c[3]), float(last_c[4])
 
-    closes_5m = [float(c[4]) for c in candles_5m]
+    closes_5m = [float(c[4]) for c in closed_5m]
     closes_15m = [float(c[4]) for c in candles_15m]
 
     ema9_5m = calc_ema(closes_5m, 9)
     ema21_5m = calc_ema(closes_5m, 21)
     rsi_5m = calc_rsi(closes_5m, 14)
-    vwap_5m = calc_intraday_vwap_proxy(candles_5m)
+    vwap_5m = calc_intraday_vwap_proxy(closed_5m)
 
     ema9_15m = calc_ema(closes_15m, 9)
     ema21_15m = calc_ema(closes_15m, 21)
     rsi_15m = calc_rsi(closes_15m, 14)
 
-    pdh = round(float(candles_1d[-2][2]), 2) if len(candles_1d) >= 2 else round(max(float(c[2]) for c in candles_5m), 2)
-    pdl = round(float(candles_1d[-2][3]), 2) if len(candles_1d) >= 2 else round(min(float(c[3]) for c in candles_5m), 2)
+    pdh = round(float(candles_1d[-2][2]), 2) if len(candles_1d) >= 2 else round(max(float(c[2]) for c in closed_5m), 2)
+    pdl = round(float(candles_1d[-2][3]), 2) if len(candles_1d) >= 2 else round(min(float(c[3]) for c in closed_5m), 2)
 
+    # Supports both flat keys and nested 5m/15m dicts for 100% compatibility
     snapshot = {
         "timestamp": ts,
         "spot_price": spot,
@@ -152,6 +178,17 @@ def evaluate_market(candles_5m: list, candles_15m: list, candles_1d: list, check
         "5m_vwap": vwap_5m,
         "pdh": pdh,
         "pdl": pdl,
+        "5m": {
+            "ema9": ema9_5m,
+            "ema21": ema21_5m,
+            "rsi": rsi_5m,
+            "vwap": vwap_5m,
+        },
+        "15m": {
+            "ema9": ema9_15m,
+            "ema21": ema21_15m,
+            "rsi": rsi_15m,
+        },
     }
 
     body = abs(spot - c_open)
@@ -223,6 +260,7 @@ def evaluate_market(candles_5m: list, candles_15m: list, candles_1d: list, check
             "status": "POTENTIAL_SETUP",
             "direction": "CE",
             "bias": "BULLISH",
+            "setup_type": mode_label,
             "suggested_strike": f"NIFTY {strike} CE",
             "strike": f"NIFTY {strike} CE",
             "entry_spot": spot,
@@ -231,8 +269,11 @@ def evaluate_market(candles_5m: list, candles_15m: list, candles_1d: list, check
             "sl": sl_price,
             "sl_points": sl_pts,
             "sl_pts": sl_pts,
+            "risk_points": sl_pts,
             "target_1": t1_price,
+            "target_1_spot": t1_price,
             "target_2": t2_price,
+            "target_2_spot": t2_price,
             "risk_reward": "1:1.25 / 1:2.0",
             "conditions_met": [
                 f"Setup Type: {mode_label}",
@@ -290,6 +331,7 @@ def evaluate_market(candles_5m: list, candles_15m: list, candles_1d: list, check
             "status": "POTENTIAL_SETUP",
             "direction": "PE",
             "bias": "BEARISH",
+            "setup_type": mode_label,
             "suggested_strike": f"NIFTY {strike} PE",
             "strike": f"NIFTY {strike} PE",
             "entry_spot": spot,
@@ -298,8 +340,11 @@ def evaluate_market(candles_5m: list, candles_15m: list, candles_1d: list, check
             "sl": sl_price,
             "sl_points": sl_pts,
             "sl_pts": sl_pts,
+            "risk_points": sl_pts,
             "target_1": t1_price,
+            "target_1_spot": t1_price,
             "target_2": t2_price,
+            "target_2_spot": t2_price,
             "risk_reward": "1:1.25 / 1:2.0",
             "conditions_met": [
                 f"Setup Type: {mode_label}",
