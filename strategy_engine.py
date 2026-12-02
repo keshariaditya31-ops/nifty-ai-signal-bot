@@ -41,8 +41,11 @@ def fetch_candles(smartApi, interval: str, days_back: int = 2):
     return []
 
 
-def get_atm_strike(spot_price: float) -> int:
-    return int(round(spot_price / 50.0) * 50)
+def get_itm_strike(spot_price: float, direction: str) -> int:
+    atm = int(round(spot_price / 50.0) * 50)
+    if direction == "CE":
+        return atm - 50  # 1-step ITM Call (e.g., 25650 spot -> 25600 CE)
+    return atm + 50  # 1-step ITM Put (e.g., 25650 spot -> 25700 PE)
 
 
 def calc_ema(values: list, period: int) -> float:
@@ -114,7 +117,6 @@ def evaluate_market(candles_5m: list, candles_15m: list, candles_1d: list, check
             "market_snapshot": {},
         }
 
-    # Angel candle format: [timestamp, open, high, low, close, volume]
     last_c = candles_5m[-1]
     prev_1 = candles_5m[-2]
     prev_4 = candles_5m[-5:-1]
@@ -157,7 +159,6 @@ def evaluate_market(candles_5m: list, candles_15m: list, candles_1d: list, check
     lower_wick = min(spot, c_open) - c_low
     upper_wick = c_high - max(spot, c_open)
 
-    # Filter out dead sideways candles (< 5 pts total range or < 3.5 pts body)
     if total_range < 5.0 or body < 3.5:
         return {
             "status": "NO_TRADE",
@@ -212,7 +213,7 @@ def evaluate_market(candles_5m: list, candles_15m: list, candles_1d: list, check
         else:
             mode_label = "Support Bounce Reversal Scalp"
 
-        strike = get_atm_strike(spot)
+        strike = get_itm_strike(spot, "CE")
         sl_pts = 20.0
         sl_price = round(spot - sl_pts, 2)
         t1_price = round(spot + 25.0, 2)
@@ -232,3 +233,86 @@ def evaluate_market(candles_5m: list, candles_15m: list, candles_1d: list, check
             "sl_pts": sl_pts,
             "target_1": t1_price,
             "target_2": t2_price,
+            "risk_reward": "1:1.25 / 1:2.0",
+            "conditions_met": [
+                f"Setup Type: {mode_label}",
+                f"5m Close ({spot:.1f}) > 5m EMA9 ({ema9_5m:.1f}) | 5m EMA21: {ema21_5m:.1f}",
+                f"Swing Support {swing_low_7:.1f} / 4-Candle High {recent_high_4:.1f}",
+                f"5m RSI: {rsi_5m:.1f} | 15m RSI: {rsi_15m:.1f} | VWAP: {vwap_5m:.1f}",
+            ],
+            "market_snapshot": snapshot,
+            "indicators": snapshot,
+        }
+
+    # ---------------- BEARISH (PE) SETUPS ----------------
+    pe_trend_breakdown = (
+        trend_15m_bear
+        and is_red
+        and (ema9_5m < ema21_5m)
+        and (spot < recent_low_4)
+        and (26 <= rsi_5m <= 52)
+    )
+
+    pe_momentum_scalp = (
+        (not trend_15m_bear)
+        and is_red
+        and (ema9_5m < ema21_5m)
+        and (spot < recent_low_4)
+        and (spot < ema9_5m)
+        and (28 <= rsi_5m <= 50)
+    )
+
+    near_swing_resistance = max(c_high, float(prev_1[2])) >= (swing_high_7 - 12.0)
+    bear_rejection_signal = (upper_wick >= body * 0.6) or (body >= 8.0 and spot < float(prev_1[3]))
+    pe_resistance_rejection = (
+        is_red
+        and near_swing_resistance
+        and bear_rejection_signal
+        and (spot < ema9_5m)
+        and (38 <= rsi_5m <= 68)
+    )
+
+    if pe_trend_breakdown or pe_momentum_scalp or pe_resistance_rejection:
+        if pe_trend_breakdown:
+            mode_label = "Trend Continuation Breakdown"
+        elif pe_momentum_scalp:
+            mode_label = "5m Momentum Breakdown Scalp"
+        else:
+            mode_label = "Resistance Rejection Reversal Scalp"
+
+        strike = get_itm_strike(spot, "PE")
+        sl_pts = 20.0
+        sl_price = round(spot + sl_pts, 2)
+        t1_price = round(spot - 25.0, 2)
+        t2_price = round(spot - 40.0, 2)
+
+        return {
+            "status": "POTENTIAL_SETUP",
+            "direction": "PE",
+            "bias": "BEARISH",
+            "suggested_strike": f"NIFTY {strike} PE",
+            "strike": f"NIFTY {strike} PE",
+            "entry_spot": spot,
+            "spot": spot,
+            "stop_loss_spot": sl_price,
+            "sl": sl_price,
+            "sl_points": sl_pts,
+            "sl_pts": sl_pts,
+            "target_1": t1_price,
+            "target_2": t2_price,
+            "risk_reward": "1:1.25 / 1:2.0",
+            "conditions_met": [
+                f"Setup Type: {mode_label}",
+                f"5m Close ({spot:.1f}) < 5m EMA9 ({ema9_5m:.1f}) | 5m EMA21: {ema21_5m:.1f}",
+                f"Swing Resistance {swing_high_7:.1f} / 4-Candle Low {recent_low_4:.1f}",
+                f"5m RSI: {rsi_5m:.1f} | 15m RSI: {rsi_15m:.1f} | VWAP: {vwap_5m:.1f}",
+            ],
+            "market_snapshot": snapshot,
+            "indicators": snapshot,
+        }
+
+    return {
+        "status": "NO_TRADE",
+        "reason": f"No clean breakout/support/resistance trigger (5m RSI: {rsi_5m:.1f}, 15m RSI: {rsi_15m:.1f})",
+        "market_snapshot": snapshot,
+    }
