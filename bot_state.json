@@ -10,6 +10,33 @@
     "14:25: 5m=CONSOLIDATION, 15m=Bull, RSI=41.53, RelVol=1.0x \u2014 no clean entry trigger",
     "14:31: 5m=BEARISH_LH_LL, 15m=Bull, RSI=41.19, RelVol=2.0x \u2014 no clean entry trigger",
     "14:35: 5m=BEARISH_LH_LL, 15m=Bull, RSI=46.34, RelVol=1.05x \u2014 no clean entry trigger",
-    "14:40: 5m=BEARISH_LH_LL, 15m=Bull, RSI=50.75, RelVol=0.66x \u2014 no clean entry trigger"
+    "14:40: 5m=BEARISH_LH_LL, 15m=Bull, RSI=50.75, RelVol=0.66x \u2014 no clean entry trigger",
+    "14:45: 5m=BEARISH_LH_LL, 15m=Bull, RSI=50.07, RelVol=0.41x \u2014 no clean trigger"
+  ],
+  "macro_events": [
+    {
+      "title": "RBI MPC Policy Decision",
+      "start": "10:00",
+      "end": "12:30",
+      "impact": "High"
+    },
+    {
+      "title": "USD - Average Hourly Earnings m/m",
+      "start": "18:30",
+      "end": "19:30",
+      "impact": "High"
+    },
+    {
+      "title": "USD - Non-Farm Employment Change",
+      "start": "18:30",
+      "end": "19:30",
+      "impact": "High"
+    },
+    {
+      "title": "USD - Unemployment Rate",
+      "start": "18:30",
+      "end": "19:30",
+      "impact": "High"
+    }
   ]
 }
