@@ -6,6 +6,7 @@ import json
 from datetime import datetime, timezone, timedelta
 import pyotp
 from SmartApi import SmartConnect
+from option_chain_analyzer import analyze_option_chain_and_greeks
 
 IST = timezone(timedelta(hours=5, minutes=30))
 NIFTY_SPOT_TOKEN = "99926000"
@@ -164,31 +165,48 @@ def detect_market_structure(candles):
     return "CONSOLIDATION"
 
 
-def get_itm_strike(spot, side):
+def get_itm_strike(spot, side, step=50):
     atm = round(spot / 50) * 50
-    return f"{atm - 50} CE" if side == "CE" else f"{atm + 50} PE"
+    return f"{atm - step} CE" if side == "CE" else f"{atm + step} PE"
 
 
-def evaluate_nifty_setup(smart_api):
+def _compute_option_levels(oc_data, spot_sl_pts, spot_t1_pts, spot_t2_pts):
+    """Projects Option Premium Entry, SL, T1, T2 using live Option LTP & Delta."""
+    if not oc_data or not oc_data.get("available"):
+        return None
+    ltp = oc_data["option_ltp"]
+    abs_delta = max(abs(oc_data["greeks"]["delta"]), 0.45)
+    opt_sl = round(max(ltp - (spot_sl_pts * abs_delta), ltp * 0.65), 1)
+    opt_t1 = round(ltp + (spot_t1_pts * abs_delta), 1)
+    opt_t2 = round(ltp + (spot_t2_pts * abs_delta), 1)
+    return {
+        "symbol": oc_data["trading_symbol"],
+        "expiry": oc_data["expiry"],
+        "entry": ltp,
+        "sl": opt_sl,
+        "t1": opt_t1,
+        "t2": opt_t2,
+    }
+
+
+def evaluate_nifty_setup(smart_api, mode="INTRADAY"):
+    """
+    V3 Institutional Engine:
+    - mode="INTRADAY": 9:15 AM - 3:09 PM intraday momentum/breakout/reversal + Greeks + OI
+    - mode="BTST": 3:10 PM - 3:25 PM institutional closing strength + Deep ITM Greeks + OI
+    """
     now_ist = datetime.now(IST)
     today_prefix = now_ist.strftime("%Y-%m-%d")
 
-    # Fetch 1D, 1H, 15m, 5m Spot candles (rate-limit safe spacing)
     daily_c = fetch_candles(smart_api, "NSE", NIFTY_SPOT_TOKEN, "ONE_DAY", 10)
     hour_c = fetch_candles(smart_api, "NSE", NIFTY_SPOT_TOKEN, "ONE_HOUR", 7)
     m15_c = fetch_candles(smart_api, "NSE", NIFTY_SPOT_TOKEN, "FIFTEEN_MINUTE", 4)
     m5_c = fetch_candles(smart_api, "NSE", NIFTY_SPOT_TOKEN, "FIVE_MINUTE", 2)
 
-    # Use closed candles during live market
-    if len(m5_c) > 2:
-        m5_closed = m5_c[:-1]
-    else:
-        m5_closed = m5_c
-
+    m5_closed = m5_c[:-1] if len(m5_c) > 2 else m5_c
     if len(m5_closed) < 25 or len(daily_c) < 2:
         return {"status": "NO_TRADE", "reason": "Insufficient historical candle data"}
 
-    # Previous Day Levels (PDH, PDL, PDC)
     prev_day = daily_c[-2] if daily_c[-1]["ts"].startswith(today_prefix) else daily_c[-1]
     pdh = round(prev_day["high"], 2)
     pdl = round(prev_day["low"], 2)
@@ -198,7 +216,6 @@ def evaluate_nifty_setup(smart_api):
     prev_5m = m5_closed[-2]
     spot = round(last_5m["close"], 2)
 
-    # Genuine Futures VWAP & Relative Volume
     fut_token, fut_sym = get_nearest_nifty_fut_token()
     vwap, rel_vol = None, 1.0
     if fut_token:
@@ -206,7 +223,6 @@ def evaluate_nifty_setup(smart_api):
         fut_closed = fut_5m[:-1] if len(fut_5m) > 2 else fut_5m
         vwap, rel_vol = calc_intraday_vwap(fut_closed, today_prefix)
 
-    # Indicators across timeframes
     closes_5m = [c["close"] for c in m5_closed]
     closes_15m = [c["close"] for c in (m15_c[:-1] if len(m15_c) > 2 else m15_c)]
     closes_1h = [c["close"] for c in (hour_c[:-1] if len(hour_c) > 2 else hour_c)]
@@ -226,7 +242,12 @@ def evaluate_nifty_setup(smart_api):
     struct_15m = detect_market_structure(m15_c[:-1] if len(m15_c) > 2 else m15_c)
     struct_1h = detect_market_structure(hour_c[:-1] if len(hour_c) > 2 else hour_c)
 
-    # Intraday Swing High/Low (last 20 closed 5m candles excluding latest)
+    today_5m = [c for c in m5_closed if c["ts"].startswith(today_prefix)] or m5_closed[-20:]
+    day_high = round(max(c["high"] for c in today_5m), 2)
+    day_low = round(min(c["low"] for c in today_5m), 2)
+    day_range = max(day_high - day_low, 1.0)
+    close_pos_pct = round(((spot - day_low) / day_range) * 100.0, 1)
+
     swing_window = m5_closed[-21:-1]
     swing_high = round(max(c["high"] for c in swing_window), 2)
     swing_low = round(min(c["low"] for c in swing_window), 2)
@@ -238,69 +259,115 @@ def evaluate_nifty_setup(smart_api):
     is_red = last_5m["close"] < last_5m["open"]
 
     candidate = None
-
-    # --- SETUP 1: Breakout / Breakdown + Retest ---
     res_level = max(pdh, swing_high) if spot >= swing_high - 15 else swing_high
     sup_level = min(pdl, swing_low) if spot <= swing_low + 15 else swing_low
 
-    if is_green and last_5m["close"] > res_level and prev_5m["close"] <= res_level and body <= atr_5m * 2.2:
-        candidate = ("CE", "Breakout Confirmation", sup_level, res_level)
-    elif is_red and last_5m["close"] < sup_level and prev_5m["close"] >= sup_level and body <= atr_5m * 2.2:
-        candidate = ("PE", "Breakdown Confirmation", sup_level, res_level)
-    # Retest setup: previous candle broke level, current candle dipped to level and closed strong
-    elif is_green and prev_5m["close"] > res_level and last_5m["low"] <= res_level + 4 and last_5m["close"] > res_level:
-        candidate = ("CE", "Breakout Retest", sup_level, res_level)
-    elif is_red and prev_5m["close"] < sup_level and last_5m["high"] >= sup_level - 4 and last_5m["close"] < sup_level:
-        candidate = ("PE", "Breakdown Retest", sup_level, res_level)
+    # ================= MODE A: INSTITUTIONAL BTST SCANNER (3:10 - 3:25 PM) =================
+    if mode == "BTST":
+        # Bullish BTST: Closing in top 22% of day range + 15m/5m bullish + strong RSI
+        if (
+            close_pos_pct >= 78.0
+            and ema9_15m > ema21_15m
+            and spot > ema21_5m
+            and 55 <= rsi_5m <= 74
+            and (vwap is None or spot >= vwap - 10)
+        ):
+            candidate = ("CE", "Institutional Closing Strength BTST", sup_level, res_level)
+        # Bearish BTST: Closing in bottom 22% of day range + 15m/5m bearish + weak RSI
+        elif (
+            close_pos_pct <= 22.0
+            and ema9_15m < ema21_15m
+            and spot < ema21_5m
+            and 26 <= rsi_5m <= 45
+            and (vwap is None or spot <= vwap + 10)
+        ):
+            candidate = ("PE", "Institutional Closing Breakdown BTST", sup_level, res_level)
 
-    # --- SETUP 2: 5m Momentum Scalp (Pullback to EMA 9/21) ---
-    if not candidate:
-        if ema9_15m > ema21_15m and ema9_5m > ema21_5m and is_green and last_5m["low"] <= ema9_5m + 3 and 52 <= rsi_5m <= 70:
-            candidate = ("CE", "Momentum Scalp (Trend Aligned)", sup_level, res_level)
-        elif ema9_15m < ema21_15m and ema9_5m < ema21_5m and is_red and last_5m["high"] >= ema9_5m - 3 and 30 <= rsi_5m <= 48:
-            candidate = ("PE", "Momentum Scalp (Trend Aligned)", sup_level, res_level)
+        if not candidate:
+            return {
+                "status": "NO_TRADE",
+                "spot": spot,
+                "pdh": pdh,
+                "pdl": pdl,
+                "pdc": pdc,
+                "reason": f"BTST Filter: Day Range Pos={close_pos_pct}% (needs >=78% or <=22%), 15m={'Bull' if ema9_15m > ema21_15m else 'Bear'}, RSI={rsi_5m}",
+            }
 
-    # --- SETUP 3: Support / Resistance Reversal ---
-    if not candidate:
-        near_sup = abs(last_5m["low"] - pdl) <= 12 or abs(last_5m["low"] - swing_low) <= 10
-        near_res = abs(last_5m["high"] - pdh) <= 12 or abs(last_5m["high"] - swing_high) <= 10
-        if near_sup and is_green and lower_wick >= body * 1.1 and rsi_5m < 45:
-            candidate = ("CE", "Support Reversal", sup_level, res_level)
-        elif near_res and is_red and upper_wick >= body * 1.1 and rsi_5m > 55:
-            candidate = ("PE", "Resistance Reversal", sup_level, res_level)
+    # ================= MODE B: INTRADAY OPTIONS KING SCANNER =================
+    else:
+        if is_green and last_5m["close"] > res_level and prev_5m["close"] <= res_level and body <= atr_5m * 2.2:
+            candidate = ("CE", "Breakout Confirmation", sup_level, res_level)
+        elif is_red and last_5m["close"] < sup_level and prev_5m["close"] >= sup_level and body <= atr_5m * 2.2:
+            candidate = ("PE", "Breakdown Confirmation", sup_level, res_level)
+        elif is_green and prev_5m["close"] > res_level and last_5m["low"] <= res_level + 4 and last_5m["close"] > res_level:
+            candidate = ("CE", "Breakout Retest", sup_level, res_level)
+        elif is_red and prev_5m["close"] < sup_level and last_5m["high"] >= sup_level - 4 and last_5m["close"] < sup_level:
+            candidate = ("PE", "Breakdown Retest", sup_level, res_level)
 
-    if not candidate:
+        if not candidate:
+            if ema9_15m > ema21_15m and ema9_5m > ema21_5m and is_green and last_5m["low"] <= ema9_5m + 3 and 52 <= rsi_5m <= 70:
+                candidate = ("CE", "Momentum Scalp (Trend Aligned)", sup_level, res_level)
+            elif ema9_15m < ema21_15m and ema9_5m < ema21_5m and is_red and last_5m["high"] >= ema9_5m - 3 and 30 <= rsi_5m <= 48:
+                candidate = ("PE", "Momentum Scalp (Trend Aligned)", sup_level, res_level)
+
+        if not candidate:
+            near_sup = abs(last_5m["low"] - pdl) <= 12 or abs(last_5m["low"] - swing_low) <= 10
+            near_res = abs(last_5m["high"] - pdh) <= 12 or abs(last_5m["high"] - swing_high) <= 10
+            if near_sup and is_green and lower_wick >= body * 1.1 and rsi_5m < 45:
+                candidate = ("CE", "Support Reversal", sup_level, res_level)
+            elif near_res and is_red and upper_wick >= body * 1.1 and rsi_5m > 55:
+                candidate = ("PE", "Resistance Reversal", sup_level, res_level)
+
+        if not candidate:
+            return {
+                "status": "NO_TRADE",
+                "spot": spot,
+                "pdh": pdh,
+                "pdl": pdl,
+                "pdc": pdc,
+                "reason": f"5m={struct_5m}, 15m={'Bull' if ema9_15m > ema21_15m else 'Bear'}, RSI={rsi_5m}, RelVol={rel_vol}x — no clean trigger",
+            }
+
+    side, pattern, nearest_sup, nearest_res = candidate
+
+    # --- LIVE OPTION CHAIN & BLACK-SCHOLES GREEKS AUDIT ---
+    oc_data = analyze_option_chain_and_greeks(smart_api, spot, side, mode=mode)
+    if oc_data.get("available") and not oc_data["greeks"]["passed"]:
+        g_warn = "; ".join(oc_data["greeks"]["warnings"])
         return {
             "status": "NO_TRADE",
             "spot": spot,
             "pdh": pdh,
             "pdl": pdl,
             "pdc": pdc,
-            "reason": f"5m={struct_5m}, 15m={'Bull' if ema9_15m > ema21_15m else 'Bear'}, RSI={rsi_5m}, RelVol={rel_vol}x — no clean entry trigger",
+            "reason": f"Greeks Filter Rejected ({oc_data['strike_label']}): {g_warn}",
         }
 
-    side, pattern, nearest_sup, nearest_res = candidate
+    # --- DYNAMIC ATR + STRUCTURE SL ---
+    raw_sl_dist = max(14.0, min(32.0, round(atr_5m * 1.4, 1)))
+    if mode == "BTST":
+        raw_sl_dist = max(25.0, min(45.0, round(atr_5m * 2.0, 1)))
 
-    # --- DYNAMIC ATR + STRUCTURE SL (Capped between 12 and 30 pts Spot) ---
-    raw_sl_dist = max(12.0, min(30.0, round(atr_5m * 1.35, 1)))
     if side == "CE":
         struct_sl = round(min(last_5m["low"], prev_5m["low"]) - 3.0, 2)
-        sl_dist = max(12.0, min(30.0, round(spot - struct_sl, 2))) if 12 <= (spot - struct_sl) <= 30 else raw_sl_dist
+        sl_dist = max(14.0, min(32.0, round(spot - struct_sl, 2))) if (mode == "INTRADAY" and 14 <= (spot - struct_sl) <= 32) else raw_sl_dist
         sl = round(spot - sl_dist, 2)
         t1 = round(spot + max(25.0, round(sl_dist * 1.5, 1)), 2)
-        t2 = round(spot + max(40.0, round(sl_dist * 2.2, 1)), 2)
-        t3 = round(spot + max(80.0, round(sl_dist * 4.0, 1)), 2)
-        room = round(pdh - spot, 1) if pdh > spot else 65.0
+        t2 = round(spot + max(45.0, round(sl_dist * 2.3, 1)), 2)
+        t3 = round(spot + max(85.0, round(sl_dist * 4.0, 1)), 2)
+        room = round((oc_data["call_wall"] if oc_data.get("available") else pdh) - spot, 1)
     else:
         struct_sl = round(max(last_5m["high"], prev_5m["high"]) + 3.0, 2)
-        sl_dist = max(12.0, min(30.0, round(struct_sl - spot, 2))) if 12 <= (struct_sl - spot) <= 30 else raw_sl_dist
+        sl_dist = max(14.0, min(32.0, round(struct_sl - spot, 2))) if (mode == "INTRADAY" and 14 <= (struct_sl - spot) <= 32) else raw_sl_dist
         sl = round(spot + sl_dist, 2)
         t1 = round(spot - max(25.0, round(sl_dist * 1.5, 1)), 2)
-        t2 = round(spot - max(40.0, round(sl_dist * 2.2, 1)), 2)
-        t3 = round(spot - max(80.0, round(sl_dist * 4.0, 1)), 2)
-        room = round(spot - pdl, 1) if spot > pdl else 65.0
+        t2 = round(spot - max(45.0, round(sl_dist * 2.3, 1)), 2)
+        t3 = round(spot - max(85.0, round(sl_dist * 4.0, 1)), 2)
+        room = round(spot - (oc_data["put_wall"] if oc_data.get("available") else pdl), 1)
 
-    # --- 100-POINT SIGNAL QUALITY SCORE ---
+    room = max(room, 25.0) if room > 0 else 15.0
+
+    # --- 100-POINT V3 INSTITUTIONAL QUALITY SCORE ---
     score = 0
     # 1. Higher-Timeframe Trend (20 pts)
     if (side == "CE" and ema9_1h > ema21_1h and ema9_15m > ema21_15m) or (side == "PE" and ema9_1h < ema21_1h and ema9_15m < ema21_15m):
@@ -310,63 +377,60 @@ def evaluate_nifty_setup(smart_api):
     else:
         score += 6
 
-    # 2. Market Structure (20 pts)
+    # 2. Market Structure (15 pts)
     if (side == "CE" and struct_5m == "BULLISH_HH_HL") or (side == "PE" and struct_5m == "BEARISH_LH_LL"):
-        score += 20
-    elif struct_5m != "CONSOLIDATION":
-        score += 12
-    else:
-        score += 8
-
-    # 3. Entry Confirmation (20 pts)
-    if "Retest" in pattern or "Breakout" in pattern or "Breakdown" in pattern:
-        score += 18
-    else:
-        score += 15
-
-    # 4. Momentum / RSI + EMA50 (15 pts)
-    if (side == "CE" and spot > ema50_5m and 52 <= rsi_5m <= 72) or (side == "PE" and spot < ema50_5m and 28 <= rsi_5m <= 48):
         score += 15
     else:
         score += 9
 
-    # 5. Volume Confirmation (10 pts)
-    if rel_vol >= 1.3:
+    # 3. Entry Confirmation / Closing Strength (15 pts)
+    score += 15
+
+    # 4. Momentum / RSI + EMA50 (15 pts)
+    if (side == "CE" and spot > ema50_5m and 52 <= rsi_5m <= 74) or (side == "PE" and spot < ema50_5m and 26 <= rsi_5m <= 48):
+        score += 15
+    else:
+        score += 9
+
+    # 5. Live Option Chain OI & PCR Alignment (15 pts)
+    if oc_data.get("available"):
+        score += 15 if oc_data.get("oi_aligned") else 8
+    else:
         score += 10
-    elif rel_vol >= 0.95:
+
+    # 6. Option Greeks Efficiency (10 pts)
+    if oc_data.get("available"):
+        abs_d = abs(oc_data["greeks"]["delta"])
+        t_burn = oc_data["greeks"]["theta_burn_pct"]
+        score += 10 if (abs_d >= 0.55 and t_burn <= 8.0) else 6
+    else:
         score += 7
-    else:
-        score += 4
 
-    # 6. Support / Resistance Room (10 pts)
-    if room >= 35:
-        score += 10
-    elif room >= 20:
-        score += 6
-    else:
-        score += 2
+    # 7. Volume + S/R Room (10 pts)
+    score += 10 if (rel_vol >= 1.1 and room >= 35) else 6
 
-    # 7. Risk-Reward (5 pts)
-    rr_t1 = round(abs(t1 - spot) / sl_dist, 2)
-    score += 5 if rr_t1 >= 1.5 else 3
+    tier = "Institutional A+" if score >= 82 else ("Strong" if score >= 72 else "Weak")
 
-    tier = "Strong" if score >= 80 else ("Moderate" if score >= 70 else "Weak")
-
-    if score < 70:
+    if score < 72:
         return {
             "status": "NO_TRADE",
             "spot": spot,
             "pdh": pdh,
             "pdl": pdl,
             "pdc": pdc,
-            "reason": f"{pattern} ({side}) scored {score}/100 (<70 threshold) — weak HTF/volume/room alignment",
+            "reason": f"{pattern} ({side}) scored {score}/100 (<72 V3 threshold)",
         }
+
+    strike_label = oc_data["strike_label"] if oc_data.get("available") else get_itm_strike(spot, side, 100 if mode == "BTST" else 50)
+    opt_levels = _compute_option_levels(oc_data, sl_dist, abs(t1 - spot), abs(t2 - spot))
+    rr_t1 = round(abs(t1 - spot) / sl_dist, 2)
 
     return {
         "status": "POTENTIAL_SETUP",
+        "mode": mode,
         "side": side,
         "pattern": pattern,
-        "strike": get_itm_strike(spot, side),
+        "strike": strike_label,
         "spot": spot,
         "sl": sl,
         "sl_points": sl_dist,
@@ -382,6 +446,9 @@ def evaluate_nifty_setup(smart_api):
         "nearest_sup": nearest_sup,
         "nearest_res": nearest_res,
         "room_points": room,
+        "close_pos_pct": close_pos_pct,
+        "option_chain": oc_data if oc_data.get("available") else None,
+        "option_levels": opt_levels,
         "indicators": {
             "ema9_5m": ema9_5m,
             "ema21_5m": ema21_5m,

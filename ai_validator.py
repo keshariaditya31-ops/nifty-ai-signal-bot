@@ -3,8 +3,7 @@ import json
 import urllib.request
 import urllib.error
 
-
-GEMINI_MODELS = [
+MODEL_FALLBACK_CHAIN = [
     "gemini-2.5-flash",
     "gemini-2.0-flash",
     "gemini-flash-latest",
@@ -12,71 +11,87 @@ GEMINI_MODELS = [
 ]
 
 
-def validate_signal_with_gemini(setup):
+def validate_signal_with_gemini(setup_data):
     api_key = os.environ.get("GEMINI_API_KEY")
-    if not api_key or not setup or setup.get("status") != "POTENTIAL_SETUP":
+    if not api_key:
         return {
             "decision": "REJECT",
             "strongest_for": "N/A",
-            "strongest_against": "Missing API key or incomplete market data",
+            "strongest_against": "Missing GEMINI_API_KEY",
             "technical_reasons": [],
-            "risk_warning": "Incomplete data — auto-rejected",
+            "risk_warning": "API key missing",
         }
 
-    prompt = f"""
-You are an institutional NIFTY Options Technical Trade Auditor.
-Do NOT invent a new trade or recalculate the technical score. Audit the candidate setup below for weaknesses, chase risk, and room to target.
+    mode = setup_data.get("mode", "INTRADAY")
+    oc = setup_data.get("option_chain") or {}
+    greeks = oc.get("greeks") or {}
 
-CANDIDATE SETUP:
-{json.dumps(setup, indent=2)}
+    system_prompt = (
+        "You are an Institutional NIFTY 50 Options Chief Risk Officer & Derivatives Quant (V3 Options King). "
+        "Audit the technical setup, Option Greeks (Delta, Theta burn %, IV, Gamma), Option Chain OI walls & PCR, "
+        "and trade mode (INTRADAY vs overnight BTST). "
+        "Reject trades where Spot is trapped right against a massive Call/Put OI wall, where Theta decay is excessive, "
+        "or where BTST overnight gap risk outweighs reward. "
+        "Respond strictly in valid JSON with keys: "
+        "'decision' ('PASS', 'WAIT', or 'REJECT'), "
+        "'strongest_for' (1 concise institutional sentence), "
+        "'strongest_against' (1 concise risk sentence), "
+        "'technical_reasons' (array of 3 crisp bullets covering Price Action, Option Chain OI/PCR, and Greeks), "
+        "'risk_warning' (1 crisp warning mentioning OI wall or Theta/IV risk)."
+    )
 
-AUDIT RULES:
-1. Return decision as strictly one of: "PASS", "REJECT", or "WAIT".
-  - "PASS": Structure, momentum, and room to Target 1 are clean and entry is not overextended.
-  - "WAIT": Setup is forming near a key level, but needs retest or next candle confirmation before entering.
-  - "REJECT": Significant weakness, chasing extended move, poor room before PDH/PDL/S-R, or conflicting structure.
-2. Identify the strongest reason FOR the trade, strongest reason AGAINST, 3 concise bullet reasons, and 1 specific Risk Warning (e.g., nearby resistance/support or volatility).
+    user_payload = json.dumps({
+        "mode": mode,
+        "side": setup_data["side"],
+        "pattern": setup_data["pattern"],
+        "strike": setup_data["strike"],
+        "spot": setup_data["spot"],
+        "sl": setup_data["sl"],
+        "target_1": setup_data["target_1"],
+        "target_2": setup_data["target_2"],
+        "score": setup_data["score"],
+        "pdh": setup_data["pdh"],
+        "pdl": setup_data["pdl"],
+        "day_range_close_pct": setup_data.get("close_pos_pct"),
+        "option_chain": {
+            "pcr": oc.get("pcr"),
+            "call_wall_resistance": oc.get("call_wall"),
+            "put_wall_support": oc.get("put_wall"),
+            "option_ltp": oc.get("option_ltp"),
+            "expiry": oc.get("expiry"),
+        },
+        "option_greeks": greeks,
+        "indicators": setup_data["indicators"],
+        "last_5_candles": setup_data["recent_5m_candles"],
+    })
 
-Respond ONLY in valid JSON with this exact schema:
-{{
-  "decision": "PASS",
-  "strongest_for": "string",
-  "strongest_against": "string",
-  "technical_reasons": ["reason 1", "reason 2", "reason 3"],
-  "risk_warning": "string"
-}}
-"""
-
-    payload = {
-        "contents": [{"parts": [{"text": prompt}]}],
-        "generationConfig": {"temperature": 0.15, "responseMimeType": "application/json"},
+    body = {
+        "systemInstruction": {"parts": [{"text": system_prompt}]},
+        "contents": [{"role": "user", "parts": [{"text": user_payload}]}],
+        "generationConfig": {
+            "temperature": 0.1,
+            "responseMimeType": "application/json",
+        },
     }
 
     last_error = "Unknown error"
-    for model in GEMINI_MODELS:
+    for model in MODEL_FALLBACK_CHAIN:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(body).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
         try:
-            req = urllib.request.Request(
-                url,
-                data=json.dumps(payload).encode("utf-8"),
-                headers={"Content-Type": "application/json"},
-                method="POST",
-            )
-            with urllib.request.urlopen(req, timeout=20) as resp:
-                body = json.loads(resp.read().decode("utf-8"))
-            text = body["candidates"][0]["content"]["parts"][0]["text"]
-            result = json.loads(text)
-            decision = str(result.get("decision", "REJECT")).upper()
-            if decision not in ("PASS", "REJECT", "WAIT"):
-                decision = "REJECT"
-            result["decision"] = decision
-            return result
+            with urllib.request.urlopen(req, timeout=25) as resp:
+                raw = json.loads(resp.read().decode("utf-8"))
+                text = raw["candidates"][0]["content"]["parts"][0]["text"]
+                parsed = json.loads(text)
+                if parsed.get("decision") in ("PASS", "WAIT", "REJECT"):
+                    return parsed
         except urllib.error.HTTPError as e:
-            err_detail = ""
-            try:
-                err_detail = e.read().decode("utf-8")[:160]
-            except Exception:
-                pass
+            err_detail = e.read().decode("utf-8", errors="ignore")[:160]
             last_error = f"HTTP {e.code} ({model}): {err_detail or e.reason}"
             if e.code in (404, 429, 503):
                 continue
