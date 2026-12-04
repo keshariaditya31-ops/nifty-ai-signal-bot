@@ -2,12 +2,9 @@
   "date": "2026-12-04",
   "morning_alert_sent": true,
   "last_signal_time": null,
-  "last_hourly_report_slot": "15:00",
+  "last_hourly_report_slot": "15:30",
   "trades": [],
-  "hourly_no_trade_reasons": [
-    "15:05: 5m=BULLISH_HH_HL, 15m=Bear, RSI=53.62, RelVol=1.1x \u2014 no clean trigger",
-    "15:10: BTST skipped (Friday Weekend Gap & 2-Day Theta Decay Risk)"
-  ],
+  "hourly_no_trade_reasons": [],
   "macro_events": [
     {
       "title": "RBI MPC Policy Decision",
