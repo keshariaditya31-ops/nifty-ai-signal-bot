@@ -5,7 +5,8 @@
   "last_hourly_report_slot": "15:00",
   "trades": [],
   "hourly_no_trade_reasons": [
-    "15:05: 5m=BULLISH_HH_HL, 15m=Bear, RSI=53.62, RelVol=1.1x \u2014 no clean trigger"
+    "15:05: 5m=BULLISH_HH_HL, 15m=Bear, RSI=53.62, RelVol=1.1x \u2014 no clean trigger",
+    "15:10: BTST skipped (Friday Weekend Gap & 2-Day Theta Decay Risk)"
   ],
   "macro_events": [
     {
@@ -32,5 +33,6 @@
       "end": "19:30",
       "impact": "High"
     }
-  ]
+  ],
+  "btst_checked": true
 }
