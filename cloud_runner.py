@@ -189,7 +189,7 @@ def run_single_cloud_check():
                 state["hourly_no_trade_reasons"].append(f"{now_ist.strftime('%H:%M')}: AI REJECT ({setup['pattern']} {setup['side']} — {rej_msg})")
 
     # 4. Hourly Performance & Reason Audit Report
-    is_hourly_mark = (10 <= now_ist.hour <= 15 and now_ist.minute <= 7)
+    is_hourly_mark = (10 <= now_ist.hour <= 15 and now_ist.minute <= 25)
     is_closing_mark = (now_ist.hour == 15 and 30 <= now_ist.minute <= 35)
     slot_key = f"{now_ist.hour}:30" if is_closing_mark else f"{now_ist.hour}:00"
 
