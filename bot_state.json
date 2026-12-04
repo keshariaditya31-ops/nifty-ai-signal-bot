@@ -4,5 +4,7 @@
   "last_signal_time": null,
   "last_hourly_report_slot": "14:00",
   "trades": [],
-  "hourly_no_trade_reasons": []
+  "hourly_no_trade_reasons": [
+    "14:05: 5m=CONSOLIDATION, 15m=Bull, RSI=54.38, RelVol=1.59x \u2014 no clean entry trigger"
+  ]
 }
