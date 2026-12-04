@@ -4,5 +4,7 @@
   "last_signal_time": null,
   "last_hourly_report_slot": "12:00",
   "trades": [],
-  "hourly_no_trade_reasons": []
+  "hourly_no_trade_reasons": [
+    "12:10: 5m=BEARISH_LH_LL, 15m=Bull, RSI=45.11, RelVol=1.05x \u2014 no clean entry trigger"
+  ]
 }
