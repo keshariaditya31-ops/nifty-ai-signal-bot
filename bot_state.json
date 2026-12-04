@@ -4,7 +4,9 @@
   "last_signal_time": null,
   "last_hourly_report_slot": "15:30",
   "trades": [],
-  "hourly_no_trade_reasons": [],
+  "hourly_no_trade_reasons": [
+    "15:35: 5m=BULLISH_HH_HL, 15m=Bull, RSI=59.54, RelVol=1.86x \u2014 no clean trigger"
+  ],
   "macro_events": [
     {
       "title": "RBI MPC Policy Decision",
