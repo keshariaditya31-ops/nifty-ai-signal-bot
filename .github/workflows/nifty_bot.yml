@@ -2,9 +2,13 @@ name: NIFTY AI Signal Bot (Cloud Runner)
 
 on:
   schedule:
-    # Monday se Friday har 5 minute mein chalega (UTC 03:55 se 09:35 = IST 09:25 AM se 03:05 PM)
-    - cron: '*/5 3-9 * * 1-5'
-  workflow_dispatch: # Manual "Run workflow" button ke liye
+    # 9:00 AM - 9:25 AM IST (3:30 - 3:55 UTC)
+    - cron: '30-55/5 3 * * 1-5'
+    # 9:30 AM - 3:25 PM IST (4:00 - 9:55 UTC)
+    - cron: '*/5 4-9 * * 1-5'
+    # 3:30 PM IST Closing Report (10:00 UTC)
+    - cron: '0 10 * * 1-5'
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -30,6 +34,8 @@ jobs:
           ANGEL_API_KEY: ${{ secrets.ANGEL_API_KEY }}
           ANGEL_CLIENT_ID: ${{ secrets.ANGEL_CLIENT_ID }}
           ANGEL_MPIN: ${{ secrets.ANGEL_MPIN }}
+          ANGEL_CLIENT_CODE: ${{ secrets.ANGEL_CLIENT_CODE }}
+          ANGEL_PASSWORD: ${{ secrets.ANGEL_PASSWORD }}
           ANGEL_TOTP_SECRET: ${{ secrets.ANGEL_TOTP_SECRET }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}

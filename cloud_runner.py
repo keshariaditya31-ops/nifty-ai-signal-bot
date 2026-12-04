@@ -1,33 +1,30 @@
 import os
 import json
-import time
 from datetime import datetime, timezone, timedelta
-from strategy_engine import connect_angel, fetch_candles, evaluate_market
-from ai_validator import validate_setup_with_ai
-from telegram_notifier import send_telegram_message, format_trade_alert
+from strategy_engine import connect_angel, evaluate_nifty_setup
+from ai_validator import validate_signal_with_gemini
+from telegram_notifier import send_telegram_message
 
-IST = timezone(timedelta(hours=5, minutes=30))
 STATE_FILE = "bot_state.json"
-MAX_SIGNALS_PER_DAY = 999
-COOLDOWN_MINUTES = 5
+IST = timezone(timedelta(hours=5, minutes=30))
 
 
 def load_state(today_str):
     if os.path.exists(STATE_FILE):
         try:
             with open(STATE_FILE, "r") as f:
-                state = json.load(f)
-            if state.get("date") == today_str:
-                state.setdefault("morning_alert_sent", False)
-                return state
+                data = json.load(f)
+            if data.get("date") == today_str:
+                return data
         except Exception:
             pass
     return {
         "date": today_str,
         "morning_alert_sent": False,
-        "signals_sent": 0,
-        "last_signal_ts": None,
-        "last_candle_ts": None,
+        "last_signal_time": None,
+        "last_hourly_report_slot": None,
+        "trades": [],
+        "hourly_no_trade_reasons": [],
     }
 
 
@@ -36,129 +33,191 @@ def save_state(state):
         json.dump(state, f, indent=2)
 
 
-def build_15m_from_5m(candles_5m):
-    grouped = {}
-    for c in candles_5m:
-        ts = c[0]
-        date_part = ts[:11]
-        hour = int(ts[11:13])
-        minute = int(ts[14:16])
-        bucket_min = (minute // 15) * 15
-        bucket_key = f"{date_part}{hour:02d}:{bucket_min:02d}:00+05:30"
-        if bucket_key not in grouped:
-            grouped[bucket_key] = [bucket_key, c[1], c[2], c[3], c[4], c[5]]
-        else:
-            grouped[bucket_key][2] = max(grouped[bucket_key][2], c[2])
-            grouped[bucket_key][3] = min(grouped[bucket_key][3], c[3])
-            grouped[bucket_key][4] = c[4]
-            grouped[bucket_key][5] += c[5]
-    return list(grouped.values())
+def evaluate_trade_outcome(trade, current_spot):
+    side = trade["side"]
+    entry = trade["entry"]
+    sl = trade["sl"]
+    t1 = trade["t1"]
+    t2 = trade["t2"]
+    t3 = trade["t3"]
 
-
-def build_1d_from_5m(candles_5m):
-    daily = {}
-    for c in candles_5m:
-        day = c[0][:10]
-        if day not in daily:
-            daily[day] = [f"{day}T09:15:00+05:30", c[1], c[2], c[3], c[4], c[5]]
-        else:
-            daily[day][2] = max(daily[day][2], c[2])
-            daily[day][3] = min(daily[day][3], c[3])
-            daily[day][4] = c[4]
-            daily[day][5] += c[5]
-    return list(daily.values())
+    if side == "CE":
+        if current_spot >= t3:
+            return "✅ T3 Runner Hit (+80 pts | 1:4)"
+        if current_spot >= t2:
+            return "✅ T2 Hit (+40 pts | 1:2)"
+        if current_spot >= t1:
+            return "✅ T1 Hit (+25 pts | 1:1.25)"
+        if current_spot <= sl:
+            return "❌ SL Hit (-20 pts)"
+        diff = round(current_spot - entry, 1)
+        return f"⏳ Running ({diff:+} pts)"
+    else:
+        if current_spot <= t3:
+            return "✅ T3 Runner Hit (+80 pts | 1:4)"
+        if current_spot <= t2:
+            return "✅ T2 Hit (+40 pts | 1:2)"
+        if current_spot <= t1:
+            return "✅ T1 Hit (+25 pts | 1:1.25)"
+        if current_spot >= sl:
+            return "❌ SL Hit (-20 pts)"
+        diff = round(entry - current_spot, 1)
+        return f"⏳ Running ({diff:+} pts)"
 
 
 def run_single_cloud_check():
     now_ist = datetime.now(IST)
     today_str = now_ist.strftime("%Y-%m-%d")
-    hm = now_ist.hour * 100 + now_ist.minute
+    time_str = now_ist.strftime("%H:%M:%S IST")
+    print(f"Cloud Scan Started at {today_str} {time_str}")
 
-    print(f"☁️ Cloud Scan Started at {now_ist.strftime('%Y-%m-%d %H:%M:%S')} IST")
+    if now_ist.weekday() >= 5:
+        print("Weekend — Market closed.")
+        return
 
-    # Market hours check (9:30 AM to 3:05 PM IST)
-    if hm < 930 or hm > 1505:
-        print(f"⏸️ Outside market window ({now_ist.strftime('%H:%M')} IST). Exiting cleanly.")
+    current_hhmm = now_ist.hour * 100 + now_ist.minute
+    if current_hhmm < 900 or current_hhmm > 1535:
+        print("Outside active window (9:00 AM - 3:30 PM IST).")
         return
 
     state = load_state(today_str)
+    smart_api = connect_angel()
+    setup = evaluate_nifty_setup(smart_api)
 
-    if state["signals_sent"] >= MAX_SIGNALS_PER_DAY:
-        print(f"🛑 Daily limit reached ({MAX_SIGNALS_PER_DAY}/{MAX_SIGNALS_PER_DAY}). Skipping scan.")
-        return
+    spot = setup.get("spot", 0)
+    pdh = setup.get("pdh", 0)
+    pdl = setup.get("pdl", 0)
 
-    smartApi = connect_angel()
-    time.sleep(3)
-
-    c5 = []
-    for attempt in range(3):
-        try:
-            c5 = fetch_candles(smartApi, "FIVE_MINUTE", days_back=2)
-            if c5:
-                break
-        except Exception as e:
-            if "exceeding access rate" in str(e).lower():
-                time.sleep(8 * (attempt + 1))
-            else:
-                raise e
-
-    if not c5:
-        print("⚠️ No candle data returned.")
-        return
-
-    c15 = build_15m_from_5m(c5)
-    c1d = build_1d_from_5m(c5)
-
-    result = evaluate_market(c5, c15, c1d, check_time=False)
-    snap = result.get("market_snapshot", {})
-    candle_ts = snap.get("timestamp")
-    spot = snap.get("spot_price", "N/A")
-    pdh = snap.get("pdh", "N/A")
-    pdl = snap.get("pdl", "N/A")
-
-    # Send one-time morning startup confirmation alert after 9:30 AM IST
+    # 1. 9:00 AM Good Morning & Pre-Market Alert
     if not state.get("morning_alert_sent", False):
+        phase = "Pre-Market Analysis (Live entries at 9:15 AM)" if current_hhmm < 915 else "Live Market Active"
         morning_msg = (
             f"🟢 <b>GOOD MORNING ADI — NIFTY AI BOT IS LIVE!</b>\n"
-            f"🕒 <b>Started At:</b> {now_ist.strftime('%d %b %Y, %I:%M %p')} IST\n"
-            f"📍 <b>NIFTY Spot:</b> {spot}\n"
-            f"📈 <b>PDH:</b> {pdh} | 📉 <b>PDL:</b> {pdl}\n"
-            f"🎯 <b>Mode:</b> 1-Step ITM Hybrid Scalper (9:30 AM – 3:00 PM)\n\n"
-            f"✅ <i>Angel One live feed & Gemini AI filter active. Scanning every 5 mins...</i>"
+            f"📅 Date: {today_str} | ⏰ {now_ist.strftime('%I:%M %p')} IST\n"
+            f"📡 Status: <b>{phase}</b>\n"
+            f"📊 NIFTY Spot: <b>{spot}</b>\n"
+            f"🔺 PDH: {pdh} | 🔻 PDL: {pdl}\n"
+            f"🎯 Targets: T1 (+25) | T2 (+40) | T3 Runner (+80 / 1:4)\n"
+            f"📊 Hourly Audit Reports: 10 AM to 3:30 PM IST"
         )
         if send_telegram_message(morning_msg):
             state["morning_alert_sent"] = True
-            print("☀️ Morning startup confirmation sent to Telegram.")
+            save_state(state)
 
-    if candle_ts and candle_ts == state.get("last_candle_ts"):
-        print(f"⏭️ Candle {candle_ts} already checked.")
+    # 2. Pre-Market Window (9:00 AM - 9:14 AM): Analyze Only, No Order Signal
+    if current_hhmm < 915:
+        reason = setup.get("reason", "Pre-market observation")
+        state["hourly_no_trade_reasons"].append(f"{now_ist.strftime('%H:%M')}: Pre-market ({reason})")
         save_state(state)
+        print("Pre-market analysis logged. Waiting for 9:15 AM open.")
         return
 
-    state["last_candle_ts"] = candle_ts
+    # 3. Live Market Scan (9:15 AM - 3:30 PM)
+    if setup.get("status") != "POTENTIAL_SETUP":
+        reason = setup.get("reason", "Sideways / No indicator alignment")
+        print(f"Scan Result: NO_TRADE ({reason})")
+        state["hourly_no_trade_reasons"].append(f"{now_ist.strftime('%H:%M')}: {reason}")
+    else:
+        last_ts = state.get("last_signal_time")
+        cooldown_ok = True
+        if last_ts:
+            elapsed = (now_ist - datetime.fromisoformat(last_ts)).total_seconds()
+            if elapsed < 300:
+                cooldown_ok = False
+                print(f"Cooldown active ({int(elapsed)}s elapsed).")
 
-    if result["status"] == "NO_TRADE":
-        print(f"⚪ NO TRADE | Spot: {spot} | Reason: {result['reason']}")
+        if cooldown_ok:
+            ai_result = validate_signal_with_gemini(setup)
+            print(f"AI Verdict: {ai_result}")
 
-    elif result["status"] == "POTENTIAL_SETUP":
-        last_sig_iso = state.get("last_signal_ts")
-        if last_sig_iso:
-            last_sig_dt = datetime.fromisoformat(last_sig_iso)
-            if (now_ist - last_sig_dt).total_seconds() / 60 < COOLDOWN_MINUTES:
-                print(f"⏳ Setup found ({result['suggested_strike']}) but in cooldown.")
-                save_state(state)
-                return
+            if ai_result.get("decision") == "PASS":
+                side = setup.get("side")
+                strike = setup.get("strike")
+                sl = setup.get("sl")
+                t1 = setup.get("target_1")
+                t2 = setup.get("target_2")
+                t3 = round(spot + 80, 2) if side == "CE" else round(spot - 80, 2)
+                pattern = setup.get("pattern", "Hybrid Scalp")
+                confidence = ai_result.get("confidence", "High")
+                ai_reason = ai_result.get("reason", "Clean momentum alignment")
 
-        print(f"🟡 POTENTIAL SETUP: {result['suggested_strike']} @ {spot}")
-        ai_verdict = validate_setup_with_ai(result)
-        print(f"🤖 Gemini Decision: {ai_verdict.get('decision')} ({ai_verdict.get('confidence')})")
+                emoji = "🚀" if side == "CE" else "🔻"
+                trade_msg = (
+                    f"{emoji} <b>NIFTY {side} SIGNAL — {strike}</b>\n"
+                    f"⏰ Time: {now_ist.strftime('%I:%M %p')} IST | Pattern: <b>{pattern}</b>\n"
+                    f"📍 Spot Entry: <b>{spot}</b>\n"
+                    f"🛑 Spot SL: <b>{sl}</b> (-20 pts)\n"
+                    f"🎯 Target 1: <b>{t1}</b> (+25 pts | 1:1.25 — Book 50%)\n"
+                    f"🎯 Target 2: <b>{t2}</b> (+40 pts | 1:2.0 — Trail SL to Cost)\n"
+                    f"🏆 Target 3: <b>{t3}</b> (+80 pts | 1:4.0 Runner)\n"
+                    f"🤖 AI Confidence: <b>{confidence}</b> — {ai_reason}"
+                )
 
-        if ai_verdict.get("decision") == "PASS":
-            alert_msg = format_trade_alert(result, ai_verdict)
-            if send_telegram_message(alert_msg):
-                state["signals_sent"] += 1
-                state["last_signal_ts"] = now_ist.isoformat()
-                print(f"🚨 ALERT SENT! Count today: {state['signals_sent']}/{MAX_SIGNALS_PER_DAY}")
+                if send_telegram_message(trade_msg):
+                    state["last_signal_time"] = now_ist.isoformat()
+                    state["trades"].append({
+                        "time": now_ist.strftime("%I:%M %p"),
+                        "hour_bucket": now_ist.hour,
+                        "side": side,
+                        "strike": strike,
+                        "entry": spot,
+                        "sl": sl,
+                        "t1": t1,
+                        "t2": t2,
+                        "t3": t3,
+                    })
+                    print("Trade alert sent to Telegram!")
+            else:
+                ai_rej = ai_result.get("reason", "Filtered by Gemini AI")
+                state["hourly_no_trade_reasons"].append(f"{now_ist.strftime('%H:%M')}: AI Rejected ({ai_rej})")
+
+    # 4. Hourly Performance & Reason Report (at :00-:07 of 10 AM..3 PM, and 3:30 PM Closing)
+    is_hourly_mark = (10 <= now_ist.hour <= 15 and now_ist.minute <= 7)
+    is_closing_mark = (now_ist.hour == 15 and 30 <= now_ist.minute <= 35)
+    slot_key = f"{now_ist.hour}:30" if is_closing_mark else f"{now_ist.hour}:00"
+
+    if (is_hourly_mark or is_closing_mark) and state.get("last_hourly_report_slot") != slot_key:
+        target_hour = 15 if is_closing_mark else now_ist.hour - 1
+        window_label = "3:00 PM – 3:30 PM (Closing)" if is_closing_mark else f"{target_hour}:00 – {now_ist.hour}:00"
+
+        hour_trades = [t for t in state.get("trades", []) if t.get("hour_bucket") == target_hour]
+        all_trades = state.get("trades", [])
+
+        if hour_trades:
+            lines = []
+            perfect_count = 0
+            for t in hour_trades:
+                outcome = evaluate_trade_outcome(t, spot)
+                if "✅" in outcome:
+                    perfect_count += 1
+                lines.append(f"• {t['time']} | <b>{t['strike']}</b> @ {t['entry']} → {outcome}")
+
+            trades_summary = "\n".join(lines)
+            report_msg = (
+                f"📊 <b>HOURLY BOT AUDIT ({window_label})</b>\n"
+                f"📍 Current NIFTY Spot: <b>{spot}</b>\n"
+                f"🔢 Trades Given (Last 1 Hr): <b>{len(hour_trades)}</b> | Perfect (Target Hit): <b>{perfect_count}</b>\n\n"
+                f"{trades_summary}\n\n"
+                f"📈 Total Trades Today: <b>{len(all_trades)}</b>"
+            )
+        else:
+            reasons = state.get("hourly_no_trade_reasons", [])
+            # Keep unique top 3 reasons from the last hour
+            unique_reasons = list(dict.fromkeys([r.split(": ", 1)[-1] for r in reasons[-6:]]))[:3]
+            reason_text = "\n".join([f"• {r}" for r in unique_reasons]) if unique_reasons else "• Clean setup criteria not met (No breakout/reversal confirmation)"
+
+            report_msg = (
+                f"📊 <b>HOURLY BOT AUDIT ({window_label})</b>\n"
+                f"📍 Current NIFTY Spot: <b>{spot}</b>\n"
+                f"🔢 Trades Given (Last 1 Hr): <b>0</b>\n\n"
+                f"❓ <b>Trade Kyun Nahi Diya:</b>\n"
+                f"{reason_text}\n\n"
+                f"📈 Total Trades Today: <b>{len(all_trades)}</b>"
+            )
+
+        if send_telegram_message(report_msg):
+            state["last_hourly_report_slot"] = slot_key
+            state["hourly_no_trade_reasons"] = []
 
     save_state(state)
 
