@@ -61,20 +61,20 @@ def fetch_candles(smart_api, exchange, token, interval, days_back):
         "todate": to_dt,
     }
     resp = {}
-    for attempt in range(4):
-        time.sleep(0.75)
+    for attempt in range(6):
+        time.sleep(1.5)
         try:
             resp = smart_api.getCandleData(params)
             if isinstance(resp, dict) and resp.get("status"):
                 break
             msg = str(resp.get("message", "")) if isinstance(resp, dict) else ""
-            if "exceeding access rate" in msg.lower() and attempt < 3:
-                time.sleep(1.5 * (attempt + 1))
+            if "exceeding access rate" in msg.lower() and attempt < 5:
+                time.sleep(3.0 * (attempt + 1))
                 continue
             break
         except Exception as e:
-            if "exceeding access rate" in str(e).lower() and attempt < 3:
-                time.sleep(1.5 * (attempt + 1))
+            if "exceeding access rate" in str(e).lower() and attempt < 5:
+                time.sleep(3.0 * (attempt + 1))
                 continue
             raise
 
@@ -175,11 +175,8 @@ def evaluate_nifty_setup(smart_api):
 
     # Fetch 1D, 1H, 15m, 5m Spot candles (rate-limit safe spacing)
     daily_c = fetch_candles(smart_api, "NSE", NIFTY_SPOT_TOKEN, "ONE_DAY", 10)
-    time.sleep(0.5)
     hour_c = fetch_candles(smart_api, "NSE", NIFTY_SPOT_TOKEN, "ONE_HOUR", 7)
-    time.sleep(0.5)
     m15_c = fetch_candles(smart_api, "NSE", NIFTY_SPOT_TOKEN, "FIFTEEN_MINUTE", 4)
-    time.sleep(0.5)
     m5_c = fetch_candles(smart_api, "NSE", NIFTY_SPOT_TOKEN, "FIVE_MINUTE", 2)
 
     # Use closed candles during live market
@@ -205,7 +202,6 @@ def evaluate_nifty_setup(smart_api):
     fut_token, fut_sym = get_nearest_nifty_fut_token()
     vwap, rel_vol = None, 1.0
     if fut_token:
-        time.sleep(0.5)
         fut_5m = fetch_candles(smart_api, "NFO", fut_token, "FIVE_MINUTE", 2)
         fut_closed = fut_5m[:-1] if len(fut_5m) > 2 else fut_5m
         vwap, rel_vol = calc_intraday_vwap(fut_closed, today_prefix)
