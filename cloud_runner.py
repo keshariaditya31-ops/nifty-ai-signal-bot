@@ -43,33 +43,30 @@ def evaluate_trade_outcome(trade, current_spot):
 
     if side == "CE":
         if current_spot >= t3:
-            return "✅ T3 Runner Hit (+80 pts | 1:4)"
+            return "✅ T3 Runner Hit (1:4)"
         if current_spot >= t2:
-            return "✅ T2 Hit (+40 pts | 1:2)"
+            return "✅ T2 Hit"
         if current_spot >= t1:
-            return "✅ T1 Hit (+25 pts | 1:1.25)"
+            return "✅ T1 Hit"
         if current_spot <= sl:
-            return "❌ SL Hit (-20 pts)"
-        diff = round(current_spot - entry, 1)
-        return f"⏳ Running ({diff:+} pts)"
+            return "❌ SL Hit"
+        return f"⏳ Running ({round(current_spot - entry, 1):+} pts)"
     else:
         if current_spot <= t3:
-            return "✅ T3 Runner Hit (+80 pts | 1:4)"
+            return "✅ T3 Runner Hit (1:4)"
         if current_spot <= t2:
-            return "✅ T2 Hit (+40 pts | 1:2)"
+            return "✅ T2 Hit"
         if current_spot <= t1:
-            return "✅ T1 Hit (+25 pts | 1:1.25)"
+            return "✅ T1 Hit"
         if current_spot >= sl:
-            return "❌ SL Hit (-20 pts)"
-        diff = round(entry - current_spot, 1)
-        return f"⏳ Running ({diff:+} pts)"
+            return "❌ SL Hit"
+        return f"⏳ Running ({round(entry - current_spot, 1):+} pts)"
 
 
 def run_single_cloud_check():
     now_ist = datetime.now(IST)
     today_str = now_ist.strftime("%Y-%m-%d")
-    time_str = now_ist.strftime("%H:%M:%S IST")
-    print(f"Cloud Scan Started at {today_str} {time_str}")
+    print(f"Cloud Scan Started at {today_str} {now_ist.strftime('%H:%M:%S IST')}")
 
     if now_ist.weekday() >= 5:
         print("Weekend — Market closed.")
@@ -87,34 +84,35 @@ def run_single_cloud_check():
     spot = setup.get("spot", 0)
     pdh = setup.get("pdh", 0)
     pdl = setup.get("pdl", 0)
+    pdc = setup.get("pdc", 0)
 
     # 1. 9:00 AM Good Morning & Pre-Market Alert
     if not state.get("morning_alert_sent", False):
         phase = "Pre-Market Analysis (Live entries at 9:15 AM)" if current_hhmm < 915 else "Live Market Active"
         morning_msg = (
-            f"🟢 <b>GOOD MORNING ADI — NIFTY AI BOT IS LIVE!</b>\n"
+            f"🟢 <b>GOOD MORNING ADI — NIFTY AI BOT V2 LIVE!</b>\n"
             f"📅 Date: {today_str} | ⏰ {now_ist.strftime('%I:%M %p')} IST\n"
-            f"📡 Status: <b>{phase}</b>\n"
+            f"📡 Mode: <b>{phase}</b>\n"
             f"📊 NIFTY Spot: <b>{spot}</b>\n"
-            f"🔺 PDH: {pdh} | 🔻 PDL: {pdl}\n"
-            f"🎯 Targets: T1 (+25) | T2 (+40) | T3 Runner (+80 / 1:4)\n"
-            f"📊 Hourly Audit Reports: 10 AM to 3:30 PM IST"
+            f"🔺 PDH: {pdh} | 🔻 PDL: {pdl} | 📌 PDC: {pdc}\n"
+            f"🧠 Engine: 1D/1H/15m/5m + Futures VWAP + ATR Dynamic SL + 100-Pt Score\n"
+            f"📊 Hourly Audits: 10:00 AM to 3:30 PM IST"
         )
         if send_telegram_message(morning_msg):
             state["morning_alert_sent"] = True
             save_state(state)
 
-    # 2. Pre-Market Window (9:00 AM - 9:14 AM): Analyze Only, No Order Signal
+    # 2. Pre-Market Window (9:00 AM - 9:14 AM)
     if current_hhmm < 915:
         reason = setup.get("reason", "Pre-market observation")
         state["hourly_no_trade_reasons"].append(f"{now_ist.strftime('%H:%M')}: Pre-market ({reason})")
         save_state(state)
-        print("Pre-market analysis logged. Waiting for 9:15 AM open.")
+        print("Pre-market analysis logged.")
         return
 
     # 3. Live Market Scan (9:15 AM - 3:30 PM)
     if setup.get("status") != "POTENTIAL_SETUP":
-        reason = setup.get("reason", "Sideways / No indicator alignment")
+        reason = setup.get("reason", "No setup >= 70 score")
         print(f"Scan Result: NO_TRADE ({reason})")
         state["hourly_no_trade_reasons"].append(f"{now_ist.strftime('%H:%M')}: {reason}")
     else:
@@ -128,29 +126,44 @@ def run_single_cloud_check():
 
         if cooldown_ok:
             ai_result = validate_signal_with_gemini(setup)
-            print(f"AI Verdict: {ai_result}")
+            decision = ai_result.get("decision", "REJECT")
+            print(f"AI Audit Verdict: {decision} | {ai_result}")
 
-            if ai_result.get("decision") == "PASS":
-                side = setup.get("side")
-                strike = setup.get("strike")
-                sl = setup.get("sl")
-                t1 = setup.get("target_1")
-                t2 = setup.get("target_2")
-                t3 = round(spot + 80, 2) if side == "CE" else round(spot - 80, 2)
-                pattern = setup.get("pattern", "Hybrid Scalp")
-                confidence = ai_result.get("confidence", "High")
-                ai_reason = ai_result.get("reason", "Clean momentum alignment")
+            if decision == "PASS":
+                side = setup["side"]
+                strike = setup["strike"]
+                sl = setup["sl"]
+                sl_pts = setup["sl_points"]
+                t1 = setup["target_1"]
+                t2 = setup["target_2"]
+                t3 = setup["target_3"]
+                score = setup["score"]
+                tier = setup["score_tier"]
+                pattern = setup["pattern"]
+
+                reasons = ai_result.get("technical_reasons") or [
+                    f"15m/5m trend aligned ({setup['indicators']['struct_5m']})",
+                    f"RSI at {setup['indicators']['rsi_5m']} with {setup['indicators']['rel_volume']}x Futures volume",
+                ]
+                reasons_block = "\n".join([f"• {r}" for r in reasons[:4]])
+                warning = ai_result.get("risk_warning", f"Watch nearby S/R levels ({setup['nearest_sup']} / {setup['nearest_res']})")
 
                 emoji = "🚀" if side == "CE" else "🔻"
                 trade_msg = (
-                    f"{emoji} <b>NIFTY {side} SIGNAL — {strike}</b>\n"
-                    f"⏰ Time: {now_ist.strftime('%I:%M %p')} IST | Pattern: <b>{pattern}</b>\n"
-                    f"📍 Spot Entry: <b>{spot}</b>\n"
-                    f"🛑 Spot SL: <b>{sl}</b> (-20 pts)\n"
-                    f"🎯 Target 1: <b>{t1}</b> (+25 pts | 1:1.25 — Book 50%)\n"
-                    f"🎯 Target 2: <b>{t2}</b> (+40 pts | 1:2.0 — Trail SL to Cost)\n"
-                    f"🏆 Target 3: <b>{t3}</b> (+80 pts | 1:4.0 Runner)\n"
-                    f"🤖 AI Confidence: <b>{confidence}</b> — {ai_reason}"
+                    f"{emoji} <b>NIFTY – {side} SIGNAL</b>\n"
+                    f"━━━━━━━━━━━━━━━━━━\n"
+                    f"• <b>Setup:</b> {pattern}\n"
+                    f"• <b>Spot Entry:</b> {spot}\n"
+                    f"• <b>Strike Suggestion:</b> {strike}\n"
+                    f"• <b>Stop Loss:</b> {sl} (-{sl_pts} pts ATR/Structure)\n"
+                    f"• <b>Target 1:</b> {t1} (Book 50%)\n"
+                    f"• <b>Target 2:</b> {t2} (Trail SL to Cost)\n"
+                    f"• <b>Target 3:</b> {t3} (1:4 Runner)\n"
+                    f"• <b>Technical Score:</b> {score}/100 ({tier})\n"
+                    f"• <b>Gemini Decision:</b> PASS\n\n"
+                    f"<b>Technical Reasons:</b>\n"
+                    f"{reasons_block}\n\n"
+                    f"⚠️ <b>Risk Warning:</b> {warning}"
                 )
 
                 if send_telegram_message(trade_msg):
@@ -165,13 +178,17 @@ def run_single_cloud_check():
                         "t1": t1,
                         "t2": t2,
                         "t3": t3,
+                        "score": score,
                     })
-                    print("Trade alert sent to Telegram!")
+                    print("Structured V2 trade alert sent!")
+            elif decision == "WAIT":
+                wait_msg = ai_result.get("strongest_against", "Confirmation candle/retest pending")
+                state["hourly_no_trade_reasons"].append(f"{now_ist.strftime('%H:%M')}: AI WAIT ({setup['pattern']} {setup['side']} — {wait_msg})")
             else:
-                ai_rej = ai_result.get("reason", "Filtered by Gemini AI")
-                state["hourly_no_trade_reasons"].append(f"{now_ist.strftime('%H:%M')}: AI Rejected ({ai_rej})")
+                rej_msg = ai_result.get("strongest_against", "Failed AI risk audit")
+                state["hourly_no_trade_reasons"].append(f"{now_ist.strftime('%H:%M')}: AI REJECT ({setup['pattern']} {setup['side']} — {rej_msg})")
 
-    # 4. Hourly Performance & Reason Report (at :00-:07 of 10 AM..3 PM, and 3:30 PM Closing)
+    # 4. Hourly Performance & Reason Audit Report
     is_hourly_mark = (10 <= now_ist.hour <= 15 and now_ist.minute <= 7)
     is_closing_mark = (now_ist.hour == 15 and 30 <= now_ist.minute <= 35)
     slot_key = f"{now_ist.hour}:30" if is_closing_mark else f"{now_ist.hour}:00"
@@ -190,21 +207,20 @@ def run_single_cloud_check():
                 outcome = evaluate_trade_outcome(t, spot)
                 if "✅" in outcome:
                     perfect_count += 1
-                lines.append(f"• {t['time']} | <b>{t['strike']}</b> @ {t['entry']} → {outcome}")
+                lines.append(f"• {t['time']} | <b>{t['strike']}</b> (Score {t.get('score', '-')}/100) @ {t['entry']} → {outcome}")
 
             trades_summary = "\n".join(lines)
             report_msg = (
                 f"📊 <b>HOURLY BOT AUDIT ({window_label})</b>\n"
                 f"📍 Current NIFTY Spot: <b>{spot}</b>\n"
-                f"🔢 Trades Given (Last 1 Hr): <b>{len(hour_trades)}</b> | Perfect (Target Hit): <b>{perfect_count}</b>\n\n"
+                f"🔢 Trades Given (Last 1 Hr): <b>{len(hour_trades)}</b> | Perfect: <b>{perfect_count}</b>\n\n"
                 f"{trades_summary}\n\n"
                 f"📈 Total Trades Today: <b>{len(all_trades)}</b>"
             )
         else:
             reasons = state.get("hourly_no_trade_reasons", [])
-            # Keep unique top 3 reasons from the last hour
             unique_reasons = list(dict.fromkeys([r.split(": ", 1)[-1] for r in reasons[-6:]]))[:3]
-            reason_text = "\n".join([f"• {r}" for r in unique_reasons]) if unique_reasons else "• Clean setup criteria not met (No breakout/reversal confirmation)"
+            reason_text = "\n".join([f"• {r}" for r in unique_reasons]) if unique_reasons else "• No setup reached >= 70/100 score threshold"
 
             report_msg = (
                 f"📊 <b>HOURLY BOT AUDIT ({window_label})</b>\n"

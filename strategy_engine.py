@@ -1,363 +1,390 @@
 import os
-from datetime import datetime, time, timezone, timedelta
+import math
+import time
+import urllib.request
+import json
+from datetime import datetime, timezone, timedelta
 import pyotp
 from SmartApi import SmartConnect
-from dotenv import load_dotenv
-
-load_dotenv()
 
 IST = timezone(timedelta(hours=5, minutes=30))
-NIFTY_TOKEN = "99926000"  # NSE NIFTY 50 Spot Index
+NIFTY_SPOT_TOKEN = "99926000"
+SCRIP_MASTER_URL = "https://margincalculator.angelbroking.com/OpenAPI_File/files/OpenAPIScripMaster.json"
 
 
 def connect_angel():
-    api_key = os.getenv("ANGEL_API_KEY")
-    client_code = os.getenv("ANGEL_CLIENT_CODE")
-    password = os.getenv("ANGEL_PASSWORD")
-    totp_secret = os.getenv("ANGEL_TOTP_SECRET")
+    api_key = os.environ.get("ANGEL_API_KEY")
+    client_code = os.environ.get("ANGEL_CLIENT_ID") or os.environ.get("ANGEL_CLIENT_CODE")
+    mpin = os.environ.get("ANGEL_MPIN") or os.environ.get("ANGEL_PASSWORD")
+    totp_secret = os.environ.get("ANGEL_TOTP_SECRET")
 
-    smartApi = SmartConnect(api_key=api_key)
+    smart_api = SmartConnect(api_key=api_key)
     totp = pyotp.TOTP(totp_secret).now()
-    session = smartApi.generateSession(client_code, password, totp)
+    session = smart_api.generateSession(client_code, mpin, totp)
+    if not session.get("status"):
+        raise RuntimeError(f"Angel One Login Failed: {session.get('message')}")
+    return smart_api
 
-    if not session or not session.get("status"):
-        raise RuntimeError(f"Angel One Login Failed: {session}")
-    return smartApi
+
+def get_nearest_nifty_fut_token():
+    """Fetches current month NIFTY futures token from Angel Scrip Master for real volume & VWAP."""
+    try:
+        req = urllib.request.urlopen(SCRIP_MASTER_URL, timeout=10)
+        instruments = json.loads(req.read().decode("utf-8"))
+        today = datetime.now(IST).date()
+        nifty_futs = []
+        for item in instruments:
+            if item.get("exch_seg") == "NFO" and item.get("instrumenttype") == "FUTIDX" and item.get("name") == "NIFTY":
+                try:
+                    exp = datetime.strptime(item["expiry"], "%d%b%Y").date()
+                    if exp >= today:
+                        nifty_futs.append((exp, item["token"], item["symbol"]))
+                except Exception:
+                    continue
+        if nifty_futs:
+            nifty_futs.sort(key=lambda x: x[0])
+            return nifty_futs[0][1], nifty_futs[0][2]
+    except Exception as e:
+        print(f"Futures token lookup skipped: {e}")
+    return None, None
 
 
-def fetch_candles(smartApi, interval: str, days_back: int = 2):
+def fetch_candles(smart_api, exchange, token, interval, days_back):
     now_ist = datetime.now(IST)
-    from_dt = now_ist - timedelta(days=days_back)
+    from_dt = (now_ist - timedelta(days=days_back)).strftime("%Y-%m-%d 09:15")
+    to_dt = now_ist.strftime("%Y-%m-%d %H:%M")
     params = {
-        "exchange": "NSE",
-        "symboltoken": NIFTY_TOKEN,
+        "exchange": exchange,
+        "symboltoken": token,
         "interval": interval,
-        "fromdate": from_dt.strftime("%Y-%m-%d 09:15"),
-        "todate": now_ist.strftime("%Y-%m-%d %H:%M"),
+        "fromdate": from_dt,
+        "todate": to_dt,
     }
-    res = smartApi.getCandleData(params)
-    if res and res.get("status") and res.get("data"):
-        return res["data"]
-    return []
+    resp = smart_api.getCandleData(params)
+    raw = resp.get("data") or []
+    candles = []
+    for row in raw:
+        candles.append({
+            "ts": row[0],
+            "open": float(row[1]),
+            "high": float(row[2]),
+            "low": float(row[3]),
+            "close": float(row[4]),
+            "volume": float(row[5]) if len(row) > 5 else 0.0,
+        })
+    return candles
 
 
-def get_itm_strike(spot_price: float, direction: str) -> int:
-    atm = int(round(spot_price / 50.0) * 50)
-    if direction == "CE":
-        return atm - 50  # 1-step ITM Call (e.g., 25650 spot -> 25600 CE)
-    return atm + 50  # 1-step ITM Put (e.g., 25650 spot -> 25700 PE)
-
-
-def calc_ema(values: list, period: int) -> float:
-    if not values:
-        return 0.0
+def calc_ema(values, period):
     if len(values) < period:
-        return round(sum(values) / len(values), 2)
-    k = 2.0 / (period + 1)
+        return values[-1] if values else 0.0
+    k = 2 / (period + 1)
     ema = sum(values[:period]) / period
     for v in values[period:]:
-        ema = (v * k) + (ema * (1 - k))
+        ema = v * k + ema * (1 - k)
     return round(ema, 2)
 
 
-def calc_rsi(closes: list, period: int = 14) -> float:
-    if len(closes) <= period:
+def calc_rsi(closes, period=14):
+    if len(closes) < period + 1:
         return 50.0
     gains, losses = [], []
-    for i in range(1, len(closes)):
+    for i in range(1, period + 1):
         diff = closes[i] - closes[i - 1]
         gains.append(max(diff, 0.0))
         losses.append(max(-diff, 0.0))
-
-    avg_gain = sum(gains[:period]) / period
-    avg_loss = sum(losses[:period]) / period
-
-    for i in range(period, len(gains)):
-        avg_gain = ((avg_gain * (period - 1)) + gains[i]) / period
-        avg_loss = ((avg_loss * (period - 1)) + losses[i]) / period
-
+    avg_gain = sum(gains) / period
+    avg_loss = sum(losses) / period
+    for i in range(period + 1, len(closes)):
+        diff = closes[i] - closes[i - 1]
+        avg_gain = (avg_gain * (period - 1) + max(diff, 0.0)) / period
+        avg_loss = (avg_loss * (period - 1) + max(-diff, 0.0)) / period
     if avg_loss == 0:
         return 100.0
     rs = avg_gain / avg_loss
-    return round(100.0 - (100.0 / (1.0 + rs)), 2)
+    return round(100 - (100 / (1 + rs)), 2)
 
 
-# Aliases for backtest.py compatibility
-calculate_ema = calc_ema
-calculate_rsi = calc_rsi
+def calc_atr(candles, period=14):
+    if len(candles) < period + 1:
+        return 15.0
+    trs = []
+    for i in range(1, len(candles)):
+        h, l, pc = candles[i]["high"], candles[i]["low"], candles[i - 1]["close"]
+        trs.append(max(h - l, abs(h - pc), abs(l - pc)))
+    atr = sum(trs[:period]) / period
+    for tr in trs[period:]:
+        atr = (atr * (period - 1) + tr) / period
+    return round(atr, 2)
 
 
-def calc_intraday_vwap_proxy(candles_5m: list) -> float:
-    today_prefix = candles_5m[-1][0][:10]
-    today_candles = [c for c in candles_5m if c[0].startswith(today_prefix)]
-    if not today_candles:
-        today_candles = candles_5m[-20:]
-
-    cum_pv = 0.0
-    cum_vol = 0.0
-    for c in today_candles:
-        typical = (c[2] + c[3] + c[4]) / 3.0
-        vol = c[5] if c[5] and c[5] > 0 else (abs(c[2] - c[3]) + 1.0)
-        cum_pv += typical * vol
-        cum_vol += vol
-
-    return round(cum_pv / cum_vol, 2) if cum_vol > 0 else round(candles_5m[-1][4], 2)
+def calc_intraday_vwap(fut_candles, today_prefix):
+    today_c = [c for c in fut_candles if c["ts"].startswith(today_prefix) and c["volume"] > 0]
+    if not today_c:
+        return None, 1.0
+    cum_pv = sum(((c["high"] + c["low"] + c["close"]) / 3.0) * c["volume"] for c in today_c)
+    cum_vol = sum(c["volume"] for c in today_c)
+    vwap = round(cum_pv / cum_vol, 2) if cum_vol > 0 else None
+    vols = [c["volume"] for c in today_c]
+    avg_vol = sum(vols[-10:]) / len(vols[-10:]) if vols else 1.0
+    rel_vol = round(vols[-1] / avg_vol, 2) if avg_vol > 0 else 1.0
+    return vwap, rel_vol
 
 
-def filter_closed_5m_candles(candles_5m: list, now_ist: datetime) -> list:
-    """Drops the last candle if its 5-minute bar has not finished closing yet."""
-    if not candles_5m:
-        return candles_5m
-    try:
-        last_ts_str = candles_5m[-1][0]
-        candle_start = datetime.fromisoformat(last_ts_str)
-        if candle_start.tzinfo is None:
-            candle_start = candle_start.replace(tzinfo=IST)
-        candle_close_time = candle_start + timedelta(minutes=5)
-        if now_ist < candle_close_time:
-            return candles_5m[:-1]
-    except Exception:
-        pass
-    return candles_5m
+def detect_market_structure(candles):
+    if len(candles) < 8:
+        return "RANGE"
+    recent = candles[-8:]
+    mid = len(recent) // 2
+    first_h = max(c["high"] for c in recent[:mid])
+    second_h = max(c["high"] for c in recent[mid:])
+    first_l = min(c["low"] for c in recent[:mid])
+    second_l = min(c["low"] for c in recent[mid:])
+    if second_h > first_h and second_l > first_l:
+        return "BULLISH_HH_HL"
+    if second_h < first_h and second_l < first_l:
+        return "BEARISH_LH_LL"
+    return "CONSOLIDATION"
 
 
-def evaluate_market(candles_5m: list, candles_15m: list, candles_1d: list, check_time: bool = True) -> dict:
+def get_itm_strike(spot, side):
+    atm = round(spot / 50) * 50
+    return f"{atm - 50} CE" if side == "CE" else f"{atm + 50} PE"
+
+
+def evaluate_nifty_setup(smart_api):
     now_ist = datetime.now(IST)
-    if check_time:
-        t = now_ist.time()
-        if not (time(9, 30) <= t <= time(15, 0)):
-            return {
-                "status": "NO_TRADE",
-                "reason": f"Outside trading hours (9:30 AM - 3:00 PM IST): {now_ist.strftime('%H:%M')}",
-                "market_snapshot": {},
-            }
+    today_prefix = now_ist.strftime("%Y-%m-%d")
 
-    # Ensure only fully closed 5m candles are evaluated
-    closed_5m = filter_closed_5m_candles(candles_5m, now_ist)
+    # Fetch 1D, 1H, 15m, 5m Spot candles (rate-limit safe spacing)
+    daily_c = fetch_candles(smart_api, "NSE", NIFTY_SPOT_TOKEN, "ONE_DAY", 10)
+    time.sleep(0.35)
+    hour_c = fetch_candles(smart_api, "NSE", NIFTY_SPOT_TOKEN, "ONE_HOUR", 7)
+    time.sleep(0.35)
+    m15_c = fetch_candles(smart_api, "NSE", NIFTY_SPOT_TOKEN, "FIFTEEN_MINUTE", 4)
+    time.sleep(0.35)
+    m5_c = fetch_candles(smart_api, "NSE", NIFTY_SPOT_TOKEN, "FIVE_MINUTE", 2)
 
-    if len(closed_5m) < 22 or len(candles_15m) < 10:
-        return {
-            "status": "NO_TRADE",
-            "reason": "Insufficient closed candles for indicator calculation",
-            "market_snapshot": {},
-        }
+    # Use closed candles during live market
+    if len(m5_c) > 2:
+        m5_closed = m5_c[:-1]
+    else:
+        m5_closed = m5_c
 
-    last_c = closed_5m[-1]
-    prev_1 = closed_5m[-2]
-    prev_4 = closed_5m[-5:-1]
-    swing_7 = closed_5m[-8:-1]
+    if len(m5_closed) < 25 or len(daily_c) < 2:
+        return {"status": "NO_TRADE", "reason": "Insufficient historical candle data"}
 
-    ts = last_c[0]
-    c_open, c_high, c_low, spot = float(last_c[1]), float(last_c[2]), float(last_c[3]), float(last_c[4])
+    # Previous Day Levels (PDH, PDL, PDC)
+    prev_day = daily_c[-2] if daily_c[-1]["ts"].startswith(today_prefix) else daily_c[-1]
+    pdh = round(prev_day["high"], 2)
+    pdl = round(prev_day["low"], 2)
+    pdc = round(prev_day["close"], 2)
 
-    closes_5m = [float(c[4]) for c in closed_5m]
-    closes_15m = [float(c[4]) for c in candles_15m]
+    last_5m = m5_closed[-1]
+    prev_5m = m5_closed[-2]
+    spot = round(last_5m["close"], 2)
+
+    # Genuine Futures VWAP & Relative Volume
+    fut_token, fut_sym = get_nearest_nifty_fut_token()
+    vwap, rel_vol = None, 1.0
+    if fut_token:
+        time.sleep(0.35)
+        fut_5m = fetch_candles(smart_api, "NFO", fut_token, "FIVE_MINUTE", 2)
+        fut_closed = fut_5m[:-1] if len(fut_5m) > 2 else fut_5m
+        vwap, rel_vol = calc_intraday_vwap(fut_closed, today_prefix)
+
+    # Indicators across timeframes
+    closes_5m = [c["close"] for c in m5_closed]
+    closes_15m = [c["close"] for c in (m15_c[:-1] if len(m15_c) > 2 else m15_c)]
+    closes_1h = [c["close"] for c in (hour_c[:-1] if len(hour_c) > 2 else hour_c)]
 
     ema9_5m = calc_ema(closes_5m, 9)
     ema21_5m = calc_ema(closes_5m, 21)
+    ema50_5m = calc_ema(closes_5m, 50)
     rsi_5m = calc_rsi(closes_5m, 14)
-    vwap_5m = calc_intraday_vwap_proxy(closed_5m)
+    atr_5m = calc_atr(m5_closed, 14)
 
     ema9_15m = calc_ema(closes_15m, 9)
     ema21_15m = calc_ema(closes_15m, 21)
-    rsi_15m = calc_rsi(closes_15m, 14)
+    ema9_1h = calc_ema(closes_1h, 9)
+    ema21_1h = calc_ema(closes_1h, 21)
 
-    pdh = round(float(candles_1d[-2][2]), 2) if len(candles_1d) >= 2 else round(max(float(c[2]) for c in closed_5m), 2)
-    pdl = round(float(candles_1d[-2][3]), 2) if len(candles_1d) >= 2 else round(min(float(c[3]) for c in closed_5m), 2)
+    struct_5m = detect_market_structure(m5_closed)
+    struct_15m = detect_market_structure(m15_c[:-1] if len(m15_c) > 2 else m15_c)
+    struct_1h = detect_market_structure(hour_c[:-1] if len(hour_c) > 2 else hour_c)
 
-    # Supports both flat keys and nested 5m/15m dicts for 100% compatibility
-    snapshot = {
-        "timestamp": ts,
-        "spot_price": spot,
-        "15m_ema9": ema9_15m,
-        "15m_ema21": ema21_15m,
-        "15m_rsi": rsi_15m,
-        "5m_ema9": ema9_5m,
-        "5m_ema21": ema21_5m,
-        "5m_rsi": rsi_5m,
-        "5m_vwap": vwap_5m,
-        "pdh": pdh,
-        "pdl": pdl,
-        "5m": {
-            "ema9": ema9_5m,
-            "ema21": ema21_5m,
-            "rsi": rsi_5m,
-            "vwap": vwap_5m,
-        },
-        "15m": {
-            "ema9": ema9_15m,
-            "ema21": ema21_15m,
-            "rsi": rsi_15m,
-        },
-    }
+    # Intraday Swing High/Low (last 20 closed 5m candles excluding latest)
+    swing_window = m5_closed[-21:-1]
+    swing_high = round(max(c["high"] for c in swing_window), 2)
+    swing_low = round(min(c["low"] for c in swing_window), 2)
 
-    body = abs(spot - c_open)
-    total_range = max(c_high - c_low, 0.1)
-    lower_wick = min(spot, c_open) - c_low
-    upper_wick = c_high - max(spot, c_open)
+    body = abs(last_5m["close"] - last_5m["open"])
+    upper_wick = last_5m["high"] - max(last_5m["open"], last_5m["close"])
+    lower_wick = min(last_5m["open"], last_5m["close"]) - last_5m["low"]
+    is_green = last_5m["close"] > last_5m["open"]
+    is_red = last_5m["close"] < last_5m["open"]
 
-    if total_range < 5.0 or body < 3.5:
+    candidate = None
+
+    # --- SETUP 1: Breakout / Breakdown + Retest ---
+    res_level = max(pdh, swing_high) if spot >= swing_high - 15 else swing_high
+    sup_level = min(pdl, swing_low) if spot <= swing_low + 15 else swing_low
+
+    if is_green and last_5m["close"] > res_level and prev_5m["close"] <= res_level and body <= atr_5m * 2.2:
+        candidate = ("CE", "Breakout Confirmation", sup_level, res_level)
+    elif is_red and last_5m["close"] < sup_level and prev_5m["close"] >= sup_level and body <= atr_5m * 2.2:
+        candidate = ("PE", "Breakdown Confirmation", sup_level, res_level)
+    # Retest setup: previous candle broke level, current candle dipped to level and closed strong
+    elif is_green and prev_5m["close"] > res_level and last_5m["low"] <= res_level + 4 and last_5m["close"] > res_level:
+        candidate = ("CE", "Breakout Retest", sup_level, res_level)
+    elif is_red and prev_5m["close"] < sup_level and last_5m["high"] >= sup_level - 4 and last_5m["close"] < sup_level:
+        candidate = ("PE", "Breakdown Retest", sup_level, res_level)
+
+    # --- SETUP 2: 5m Momentum Scalp (Pullback to EMA 9/21) ---
+    if not candidate:
+        if ema9_15m > ema21_15m and ema9_5m > ema21_5m and is_green and last_5m["low"] <= ema9_5m + 3 and 52 <= rsi_5m <= 70:
+            candidate = ("CE", "Momentum Scalp (Trend Aligned)", sup_level, res_level)
+        elif ema9_15m < ema21_15m and ema9_5m < ema21_5m and is_red and last_5m["high"] >= ema9_5m - 3 and 30 <= rsi_5m <= 48:
+            candidate = ("PE", "Momentum Scalp (Trend Aligned)", sup_level, res_level)
+
+    # --- SETUP 3: Support / Resistance Reversal ---
+    if not candidate:
+        near_sup = abs(last_5m["low"] - pdl) <= 12 or abs(last_5m["low"] - swing_low) <= 10
+        near_res = abs(last_5m["high"] - pdh) <= 12 or abs(last_5m["high"] - swing_high) <= 10
+        if near_sup and is_green and lower_wick >= body * 1.1 and rsi_5m < 45:
+            candidate = ("CE", "Support Reversal", sup_level, res_level)
+        elif near_res and is_red and upper_wick >= body * 1.1 and rsi_5m > 55:
+            candidate = ("PE", "Resistance Reversal", sup_level, res_level)
+
+    if not candidate:
         return {
             "status": "NO_TRADE",
-            "reason": f"Low momentum/doji candle (Range: {total_range:.1f}, Body: {body:.1f})",
-            "market_snapshot": snapshot,
+            "spot": spot,
+            "pdh": pdh,
+            "pdl": pdl,
+            "pdc": pdc,
+            "reason": f"5m={struct_5m}, 15m={'Bull' if ema9_15m > ema21_15m else 'Bear'}, RSI={rsi_5m}, RelVol={rel_vol}x — no clean entry trigger",
         }
 
-    recent_high_4 = max(float(c[2]) for c in prev_4)
-    recent_low_4 = min(float(c[3]) for c in prev_4)
-    swing_high_7 = max(float(c[2]) for c in swing_7)
-    swing_low_7 = min(float(c[3]) for c in swing_7)
+    side, pattern, nearest_sup, nearest_res = candidate
 
-    is_green = spot > c_open
-    is_red = spot < c_open
+    # --- DYNAMIC ATR + STRUCTURE SL (Capped between 12 and 30 pts Spot) ---
+    raw_sl_dist = max(12.0, min(30.0, round(atr_5m * 1.35, 1)))
+    if side == "CE":
+        struct_sl = round(min(last_5m["low"], prev_5m["low"]) - 3.0, 2)
+        sl_dist = max(12.0, min(30.0, round(spot - struct_sl, 2))) if 12 <= (spot - struct_sl) <= 30 else raw_sl_dist
+        sl = round(spot - sl_dist, 2)
+        t1 = round(spot + max(25.0, round(sl_dist * 1.5, 1)), 2)
+        t2 = round(spot + max(40.0, round(sl_dist * 2.2, 1)), 2)
+        t3 = round(spot + max(80.0, round(sl_dist * 4.0, 1)), 2)
+        room = round(pdh - spot, 1) if pdh > spot else 65.0
+    else:
+        struct_sl = round(max(last_5m["high"], prev_5m["high"]) + 3.0, 2)
+        sl_dist = max(12.0, min(30.0, round(struct_sl - spot, 2))) if 12 <= (struct_sl - spot) <= 30 else raw_sl_dist
+        sl = round(spot + sl_dist, 2)
+        t1 = round(spot - max(25.0, round(sl_dist * 1.5, 1)), 2)
+        t2 = round(spot - max(40.0, round(sl_dist * 2.2, 1)), 2)
+        t3 = round(spot - max(80.0, round(sl_dist * 4.0, 1)), 2)
+        room = round(spot - pdl, 1) if spot > pdl else 65.0
 
-    trend_15m_bull = (ema9_15m > ema21_15m) and (rsi_15m >= 50)
-    trend_15m_bear = (ema9_15m < ema21_15m) and (rsi_15m <= 50)
+    # --- 100-POINT SIGNAL QUALITY SCORE ---
+    score = 0
+    # 1. Higher-Timeframe Trend (20 pts)
+    if (side == "CE" and ema9_1h > ema21_1h and ema9_15m > ema21_15m) or (side == "PE" and ema9_1h < ema21_1h and ema9_15m < ema21_15m):
+        score += 20
+    elif (side == "CE" and ema9_15m > ema21_15m) or (side == "PE" and ema9_15m < ema21_15m):
+        score += 14
+    else:
+        score += 6
 
-    # ---------------- BULLISH (CE) SETUPS ----------------
-    ce_trend_breakout = (
-        trend_15m_bull
-        and is_green
-        and (ema9_5m > ema21_5m)
-        and (spot > recent_high_4)
-        and (48 <= rsi_5m <= 74)
-    )
+    # 2. Market Structure (20 pts)
+    if (side == "CE" and struct_5m == "BULLISH_HH_HL") or (side == "PE" and struct_5m == "BEARISH_LH_LL"):
+        score += 20
+    elif struct_5m != "CONSOLIDATION":
+        score += 12
+    else:
+        score += 8
 
-    ce_momentum_scalp = (
-        (not trend_15m_bull)
-        and is_green
-        and (ema9_5m > ema21_5m)
-        and (spot > recent_high_4)
-        and (spot > ema9_5m)
-        and (50 <= rsi_5m <= 72)
-    )
+    # 3. Entry Confirmation (20 pts)
+    if "Retest" in pattern or "Breakout" in pattern or "Breakdown" in pattern:
+        score += 18
+    else:
+        score += 15
 
-    near_swing_support = min(c_low, float(prev_1[3])) <= (swing_low_7 + 12.0)
-    bull_rejection_signal = (lower_wick >= body * 0.6) or (body >= 8.0 and spot > float(prev_1[2]))
-    ce_support_bounce = (
-        is_green
-        and near_swing_support
-        and bull_rejection_signal
-        and (spot > ema9_5m)
-        and (36 <= rsi_5m <= 62)
-    )
+    # 4. Momentum / RSI + EMA50 (15 pts)
+    if (side == "CE" and spot > ema50_5m and 52 <= rsi_5m <= 72) or (side == "PE" and spot < ema50_5m and 28 <= rsi_5m <= 48):
+        score += 15
+    else:
+        score += 9
 
-    if ce_trend_breakout or ce_momentum_scalp or ce_support_bounce:
-        if ce_trend_breakout:
-            mode_label = "Trend Continuation Breakout"
-        elif ce_momentum_scalp:
-            mode_label = "5m Momentum Breakout Scalp"
-        else:
-            mode_label = "Support Bounce Reversal Scalp"
+    # 5. Volume Confirmation (10 pts)
+    if rel_vol >= 1.3:
+        score += 10
+    elif rel_vol >= 0.95:
+        score += 7
+    else:
+        score += 4
 
-        strike = get_itm_strike(spot, "CE")
-        sl_pts = 20.0
-        sl_price = round(spot - sl_pts, 2)
-        t1_price = round(spot + 25.0, 2)
-        t2_price = round(spot + 40.0, 2)
+    # 6. Support / Resistance Room (10 pts)
+    if room >= 35:
+        score += 10
+    elif room >= 20:
+        score += 6
+    else:
+        score += 2
 
+    # 7. Risk-Reward (5 pts)
+    rr_t1 = round(abs(t1 - spot) / sl_dist, 2)
+    score += 5 if rr_t1 >= 1.5 else 3
+
+    tier = "Strong" if score >= 80 else ("Moderate" if score >= 70 else "Weak")
+
+    if score < 70:
         return {
-            "status": "POTENTIAL_SETUP",
-            "direction": "CE",
-            "bias": "BULLISH",
-            "setup_type": mode_label,
-            "suggested_strike": f"NIFTY {strike} CE",
-            "strike": f"NIFTY {strike} CE",
-            "entry_spot": spot,
+            "status": "NO_TRADE",
             "spot": spot,
-            "stop_loss_spot": sl_price,
-            "sl": sl_price,
-            "sl_points": sl_pts,
-            "sl_pts": sl_pts,
-            "risk_points": sl_pts,
-            "target_1": t1_price,
-            "target_1_spot": t1_price,
-            "target_2": t2_price,
-            "target_2_spot": t2_price,
-            "risk_reward": "1:1.25 / 1:2.0",
-            "conditions_met": [
-                f"Setup Type: {mode_label}",
-                f"5m Close ({spot:.1f}) > 5m EMA9 ({ema9_5m:.1f}) | 5m EMA21: {ema21_5m:.1f}",
-                f"Swing Support {swing_low_7:.1f} / 4-Candle High {recent_high_4:.1f}",
-                f"5m RSI: {rsi_5m:.1f} | 15m RSI: {rsi_15m:.1f} | VWAP: {vwap_5m:.1f}",
-            ],
-            "market_snapshot": snapshot,
-            "indicators": snapshot,
-        }
-
-    # ---------------- BEARISH (PE) SETUPS ----------------
-    pe_trend_breakdown = (
-        trend_15m_bear
-        and is_red
-        and (ema9_5m < ema21_5m)
-        and (spot < recent_low_4)
-        and (26 <= rsi_5m <= 52)
-    )
-
-    pe_momentum_scalp = (
-        (not trend_15m_bear)
-        and is_red
-        and (ema9_5m < ema21_5m)
-        and (spot < recent_low_4)
-        and (spot < ema9_5m)
-        and (28 <= rsi_5m <= 50)
-    )
-
-    near_swing_resistance = max(c_high, float(prev_1[2])) >= (swing_high_7 - 12.0)
-    bear_rejection_signal = (upper_wick >= body * 0.6) or (body >= 8.0 and spot < float(prev_1[3]))
-    pe_resistance_rejection = (
-        is_red
-        and near_swing_resistance
-        and bear_rejection_signal
-        and (spot < ema9_5m)
-        and (38 <= rsi_5m <= 68)
-    )
-
-    if pe_trend_breakdown or pe_momentum_scalp or pe_resistance_rejection:
-        if pe_trend_breakdown:
-            mode_label = "Trend Continuation Breakdown"
-        elif pe_momentum_scalp:
-            mode_label = "5m Momentum Breakdown Scalp"
-        else:
-            mode_label = "Resistance Rejection Reversal Scalp"
-
-        strike = get_itm_strike(spot, "PE")
-        sl_pts = 20.0
-        sl_price = round(spot + sl_pts, 2)
-        t1_price = round(spot - 25.0, 2)
-        t2_price = round(spot - 40.0, 2)
-
-        return {
-            "status": "POTENTIAL_SETUP",
-            "direction": "PE",
-            "bias": "BEARISH",
-            "setup_type": mode_label,
-            "suggested_strike": f"NIFTY {strike} PE",
-            "strike": f"NIFTY {strike} PE",
-            "entry_spot": spot,
-            "spot": spot,
-            "stop_loss_spot": sl_price,
-            "sl": sl_price,
-            "sl_points": sl_pts,
-            "sl_pts": sl_pts,
-            "risk_points": sl_pts,
-            "target_1": t1_price,
-            "target_1_spot": t1_price,
-            "target_2": t2_price,
-            "target_2_spot": t2_price,
-            "risk_reward": "1:1.25 / 1:2.0",
-            "conditions_met": [
-                f"Setup Type: {mode_label}",
-                f"5m Close ({spot:.1f}) < 5m EMA9 ({ema9_5m:.1f}) | 5m EMA21: {ema21_5m:.1f}",
-                f"Swing Resistance {swing_high_7:.1f} / 4-Candle Low {recent_low_4:.1f}",
-                f"5m RSI: {rsi_5m:.1f} | 15m RSI: {rsi_15m:.1f} | VWAP: {vwap_5m:.1f}",
-            ],
-            "market_snapshot": snapshot,
-            "indicators": snapshot,
+            "pdh": pdh,
+            "pdl": pdl,
+            "pdc": pdc,
+            "reason": f"{pattern} ({side}) scored {score}/100 (<70 threshold) — weak HTF/volume/room alignment",
         }
 
     return {
-        "status": "NO_TRADE",
-        "reason": f"No clean breakout/support/resistance trigger (5m RSI: {rsi_5m:.1f}, 15m RSI: {rsi_15m:.1f})",
-        "market_snapshot": snapshot,
+        "status": "POTENTIAL_SETUP",
+        "side": side,
+        "pattern": pattern,
+        "strike": get_itm_strike(spot, side),
+        "spot": spot,
+        "sl": sl,
+        "sl_points": sl_dist,
+        "target_1": t1,
+        "target_2": t2,
+        "target_3": t3,
+        "rr_ratio": f"1:{rr_t1}",
+        "score": score,
+        "score_tier": tier,
+        "pdh": pdh,
+        "pdl": pdl,
+        "pdc": pdc,
+        "nearest_sup": nearest_sup,
+        "nearest_res": nearest_res,
+        "room_points": room,
+        "indicators": {
+            "ema9_5m": ema9_5m,
+            "ema21_5m": ema21_5m,
+            "ema50_5m": ema50_5m,
+            "ema9_15m": ema9_15m,
+            "ema21_15m": ema21_15m,
+            "ema9_1h": ema9_1h,
+            "ema21_1h": ema21_1h,
+            "rsi_5m": rsi_5m,
+            "atr_5m": atr_5m,
+            "fut_vwap": vwap,
+            "fut_symbol": fut_sym,
+            "rel_volume": rel_vol,
+            "struct_5m": struct_5m,
+            "struct_15m": struct_15m,
+            "struct_1h": struct_1h,
+        },
+        "recent_5m_candles": m5_closed[-5:],
     }
