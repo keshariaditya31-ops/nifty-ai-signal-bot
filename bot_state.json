@@ -6,6 +6,7 @@
   "trades": [],
   "hourly_no_trade_reasons": [
     "14:05: 5m=CONSOLIDATION, 15m=Bull, RSI=54.38, RelVol=1.59x \u2014 no clean entry trigger",
-    "14:15: 5m=CONSOLIDATION, 15m=Bull, RSI=50.5, RelVol=0.74x \u2014 no clean entry trigger"
+    "14:15: 5m=CONSOLIDATION, 15m=Bull, RSI=50.5, RelVol=0.74x \u2014 no clean entry trigger",
+    "14:25: 5m=CONSOLIDATION, 15m=Bull, RSI=41.53, RelVol=1.0x \u2014 no clean entry trigger"
   ]
 }
