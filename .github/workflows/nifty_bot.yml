@@ -2,12 +2,7 @@ name: NIFTY AI Signal Bot (Cloud Runner)
 
 on:
   schedule:
-    # 9:00 AM - 9:25 AM IST (3:30 - 3:55 UTC)
-    - cron: '30-55/5 3 * * 1-5'
-    # 9:30 AM - 3:25 PM IST (4:00 - 9:55 UTC)
-    - cron: '*/5 4-9 * * 1-5'
-    # 3:30 PM IST Closing Report (10:00 UTC)
-    - cron: '0 10 * * 1-5'
+    - cron: '*/5 * * * 1-5'
   workflow_dispatch:
 
 permissions:
