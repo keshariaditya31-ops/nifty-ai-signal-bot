@@ -8,6 +8,7 @@
     "13:05: 5m=BEARISH_LH_LL, 15m=Bull, RSI=44.21, RelVol=0.91x \u2014 no clean entry trigger",
     "13:10: 5m=BEARISH_LH_LL, 15m=Bull, RSI=50.94, RelVol=0.69x \u2014 no clean entry trigger",
     "13:20: Insufficient historical candle data",
-    "13:31: 5m=BULLISH_HH_HL, 15m=Bull, RSI=51.03, RelVol=0.27x \u2014 no clean entry trigger"
+    "13:31: 5m=BULLISH_HH_HL, 15m=Bull, RSI=51.03, RelVol=0.27x \u2014 no clean entry trigger",
+    "13:35: 5m=CONSOLIDATION, 15m=Bull, RSI=50.41, RelVol=0.81x \u2014 no clean entry trigger"
   ]
 }
