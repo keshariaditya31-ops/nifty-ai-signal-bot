@@ -1,6 +1,10 @@
 {
-  "date": "2026-12-02",
-  "signals_sent": 0,
-  "last_signal_ts": null,
-  "last_candle_ts": "2026-12-01T15:25"
+  "date": "2026-12-04",
+  "morning_alert_sent": true,
+  "last_signal_time": null,
+  "last_hourly_report_slot": null,
+  "trades": [],
+  "hourly_no_trade_reasons": [
+    "09:02: Pre-market (5m=CONSOLIDATION, 15m=Bear, RSI=57.57, RelVol=1.0x \u2014 no clean entry trigger)"
+  ]
 }
