@@ -1,10 +1,8 @@
 name: NIFTY AI Signal Bot (Cloud Runner)
 
 on:
-  schedule:
-    - cron: '*/5 * * * 1-5'
   workflow_dispatch:
-
+    
 permissions:
   contents: write
 
