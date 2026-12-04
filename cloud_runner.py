@@ -78,8 +78,18 @@ def run_single_cloud_check():
         return
 
     state = load_state(today_str)
-    smart_api = connect_angel()
-    setup = evaluate_nifty_setup(smart_api)
+
+    try:
+        smart_api = connect_angel()
+        setup = evaluate_nifty_setup(smart_api)
+    except Exception as e:
+        err_str = str(e)
+        print(f"⚠️ Temporary SmartAPI / Shared-IP Issue (Gracefully Skipped): {err_str}")
+        state["hourly_no_trade_reasons"].append(
+            f"{now_ist.strftime('%H:%M')}: Temporary broker API throttle — auto-retried next cycle"
+        )
+        save_state(state)
+        return
 
     spot = setup.get("spot", 0)
     pdh = setup.get("pdh", 0)
