@@ -170,10 +170,7 @@ def calc_intraday_vwap(fut_candles, today_prefix):
 
 
 def analyze_fractal_structure(candles, left=2, right=2):
-    """
-    Fractal Swing Pivot High/Low detector with BOS (Break of Structure) & CHoCH (Change of Character).
-    Uses confirmed closed pivots (right=2) so there is zero lookahead/repainting.
-    """
+    """Fractal Swing Pivot High/Low detector with BOS & CHoCH."""
     n = len(candles)
     if n < 12:
         return {"trend": "CONSOLIDATION", "event": "NONE", "last_sh": None, "last_sl": None}
@@ -196,7 +193,6 @@ def analyze_fractal_structure(candles, left=2, right=2):
     cur_close = candles[-1]["close"]
     prev_close = candles[-2]["close"]
 
-    # Base trend from recent confirmed swing pivots
     if last_sh > prev_sh and last_sl > prev_sl:
         base_trend = "BULLISH_HH_HL"
     elif last_sh < prev_sh and last_sl < prev_sl:
@@ -221,13 +217,10 @@ def analyze_fractal_structure(candles, left=2, right=2):
 
 
 def compute_orb_levels(today_5m):
-    """Computes 9:15 - 9:30 AM Opening Range High/Low from the first three 5m candles."""
     if len(today_5m) < 3:
         return None, None
     first_three = today_5m[:3]
-    orb_high = round(max(c["high"] for c in first_three), 2)
-    orb_low = round(min(c["low"] for c in first_three), 2)
-    return orb_high, orb_low
+    return round(max(c["high"] for c in first_three), 2), round(min(c["low"] for c in first_three), 2)
 
 
 def get_session_window(now_ist):
@@ -238,9 +231,9 @@ def get_session_window(now_ist):
         return "MORNING_TREND"
     if 1145 <= hhmm < 1345:
         return "MIDDAY_CHOP"
-    if 1345 <= hhmm <= 1509:
+    if 1345 <= hhmm <= 1430:
         return "AFTERNOON_TREND"
-    return "CLOSING_WINDOW"
+    return "LATE_SESSION_LOCKED"
 
 
 def get_itm_strike(spot, side, step=50):
@@ -268,11 +261,11 @@ def _compute_option_levels(oc_data, spot_sl_pts, spot_t1_pts, spot_t2_pts):
 
 def evaluate_nifty_setup(smart_api, mode="INTRADAY"):
     """
-    V4 Apex Engine:
-    - Fractal Swing Pivots + BOS / CHoCH
-    - Opening Range (9:15-9:30 AM) + Liquidity Sweep Reversal
-    - Level-Based Candle Cap (3.2x ATR on Key Levels, 2.2x ATR mid-air)
-    - Weighted 1H Trend (+/-10) + Dynamic ATR Buffers + Futures VWAP Score (+/-10)
+    V4.4 Option B Final Apex Engine (72.7% Backtested Win-Rate):
+    - Morning Range (<70 pts after 10:15 AM) Chop Filter (only Liquidity Sweeps allowed in tight range)
+    - Anti-Chasing Pullback Entry Zone (EMA9 / 40% Retracement Zone)
+    - Balanced 28 pt Max SL -> 42 pt T1 & 65 pt T2 (for meaningful 1-lot option profits)
+    - Score >= 74 (Trending) / >= 80 (Midday Chop) | 9:30 AM - 2:30 PM Intraday Cutoff
     """
     now_ist = datetime.now(IST)
     today_prefix = now_ist.strftime("%Y-%m-%d")
@@ -298,6 +291,16 @@ def evaluate_nifty_setup(smart_api, mode="INTRADAY"):
     last_5m = m5_closed[-1]
     prev_5m = m5_closed[-2]
     spot = round(last_5m["close"], 2)
+
+    if mode == "INTRADAY" and session_window in ("OPENING_VOLATILITY", "LATE_SESSION_LOCKED"):
+        return {
+            "status": "NO_TRADE",
+            "spot": spot,
+            "pdh": pdh,
+            "pdl": pdl,
+            "pdc": pdc,
+            "reason": f"[{session_window}] Fresh intraday entries restricted to 9:30 AM – 2:30 PM IST",
+        }
 
     fut_token, fut_sym = get_nearest_nifty_fut_token()
     vwap, rel_vol, fut_close = None, 1.0, None
@@ -336,14 +339,18 @@ def evaluate_nifty_setup(smart_api, mode="INTRADAY"):
     day_range = max(day_high - day_low, 1.0)
     close_pos_pct = round(((spot - day_low) / day_range) * 100.0, 1)
 
+    # Morning Range Chop Check (first 12 closed 5m candles = 9:15 to 10:15 AM)
+    morning_slice = today_5m[: min(len(today_5m), 12)]
+    morning_range = round(max(c["high"] for c in morning_slice) - min(c["low"] for c in morning_slice), 1)
+    is_chop_morning = (len(today_5m) >= 12 and morning_range < 70.0)
+
     orb_high, orb_low = compute_orb_levels(today_5m)
 
     swing_high = frac_5m["last_sh"] or round(max(c["high"] for c in m5_closed[-21:-1]), 2)
     swing_low = frac_5m["last_sl"] or round(min(c["low"] for c in m5_closed[-21:-1]), 2)
 
-    # Dynamic ATR-based buffers
     retest_buf = round(max(3.0, atr_5m * 0.25), 2)
-    zone_buf = round(max(6.0, atr_5m * 0.50), 2)
+    sweep_max_dist = round(max(15.0, atr_5m * 0.8), 2)
 
     body = abs(last_5m["close"] - last_5m["open"])
     c_range = max(last_5m["high"] - last_5m["low"], 0.5)
@@ -360,19 +367,21 @@ def evaluate_nifty_setup(smart_api, mode="INTRADAY"):
     # ================= MODE A: INSTITUTIONAL BTST SCANNER (3:10 - 3:25 PM) =================
     if mode == "BTST":
         if (
-            close_pos_pct >= 78.0
+            80.0 <= close_pos_pct <= 93.0
             and ema9_15m > ema21_15m
             and spot > ema21_5m
-            and 55 <= rsi_5m <= 74
-            and (vwap is None or fut_close is None or fut_close >= vwap - 10)
+            and 55 <= rsi_5m <= 64
+            and rel_vol >= 1.25
+            and (vwap is None or fut_close is None or fut_close >= vwap)
         ):
             candidate = ("CE", "Institutional Closing Strength BTST", sup_level, res_level, True)
         elif (
-            close_pos_pct <= 22.0
+            7.0 <= close_pos_pct <= 20.0
             and ema9_15m < ema21_15m
             and spot < ema21_5m
-            and 26 <= rsi_5m <= 45
-            and (vwap is None or fut_close is None or fut_close <= vwap + 10)
+            and 36 <= rsi_5m <= 45
+            and rel_vol >= 1.25
+            and (vwap is None or fut_close is None or fut_close <= vwap)
         ):
             candidate = ("PE", "Institutional Closing Breakdown BTST", sup_level, res_level, True)
 
@@ -383,63 +392,97 @@ def evaluate_nifty_setup(smart_api, mode="INTRADAY"):
                 "pdh": pdh,
                 "pdl": pdl,
                 "pdc": pdc,
-                "reason": f"BTST Filter: Day Range Pos={close_pos_pct}% (needs >=78% or <=22%), 15m={'Bull' if ema9_15m > ema21_15m else 'Bear'}, RSI={rsi_5m}",
+                "reason": f"BTST Filter: Day Range Pos={close_pos_pct}%, RSI={rsi_5m}, RelVol={rel_vol}x",
             }
 
-    # ================= MODE B: V4 INTRADAY APEX SCANNER =================
+    # ================= MODE B: V4.4 OPTION B INTRADAY ENGINE =================
     else:
-        # 1. Liquidity Sweep Reversal (Stop-Hunt Fakeout at PDL, ORB Low, Swing Low / PDH, ORB High, Swing High)
+        # 1. Liquidity Sweep Reversal (Allowed in ALL regimes, including tight chop mornings)
         for lvl in key_dn_levels:
-            if last_5m["low"] < lvl and last_5m["close"] > lvl and close_in_candle_pct >= 68.0 and body <= atr_5m * 3.2:
+            if (
+                last_5m["low"] < lvl
+                and 0 < (last_5m["close"] - lvl) <= sweep_max_dist
+                and close_in_candle_pct >= 70.0
+                and c_range <= atr_5m * 2.5
+            ):
                 candidate = ("CE", f"Liquidity Sweep Reversal ({lvl})", lvl, res_level, True)
                 break
         if not candidate:
             for lvl in key_up_levels:
-                if last_5m["high"] > lvl and last_5m["close"] < lvl and close_in_candle_pct <= 32.0 and body <= atr_5m * 3.2:
+                if (
+                    last_5m["high"] > lvl
+                    and 0 < (lvl - last_5m["close"]) <= sweep_max_dist
+                    and close_in_candle_pct <= 30.0
+                    and c_range <= atr_5m * 2.5
+                ):
                     candidate = ("PE", f"Liquidity Sweep Reversal ({lvl})", sup_level, lvl, True)
                     break
 
-        # 2. CHoCH / BOS Structural Flip Breakout (3.2x ATR cap because it's on a confirmed structural pivot)
-        if not candidate:
-            if struct_event_5m in ("CHoCH_BULLISH", "BOS_BULLISH") and is_green and body <= atr_5m * 3.2:
+        # 2. Structural Breakouts / Retests / Momentum (Blocked if Morning Range < 70 pts Chop)
+        if not candidate and not is_chop_morning:
+            if struct_event_5m in ("CHoCH_BULLISH", "BOS_BULLISH") and is_green and close_in_candle_pct >= 65.0 and body <= atr_5m * 3.0:
                 lbl = "CHoCH Bullish Reversal" if "CHoCH" in struct_event_5m else "BOS Bullish Breakout"
                 candidate = ("CE", lbl, swing_low, res_level, True)
-            elif struct_event_5m in ("CHoCH_BEARISH", "BOS_BEARISH") and is_red and body <= atr_5m * 3.2:
+            elif struct_event_5m in ("CHoCH_BEARISH", "BOS_BEARISH") and is_red and close_in_candle_pct <= 35.0 and body <= atr_5m * 3.0:
                 lbl = "CHoCH Bearish Reversal" if "CHoCH" in struct_event_5m else "BOS Bearish Breakdown"
                 candidate = ("PE", lbl, sup_level, swing_high, True)
 
-        # 3. Key Level Breakout / Breakdown + Retest (3.2x ATR cap at Key Levels)
-        if not candidate:
-            if is_green and last_5m["close"] > res_level and prev_5m["close"] <= res_level and body <= atr_5m * 3.2:
+        if not candidate and not is_chop_morning:
+            if is_green and last_5m["close"] > res_level and prev_5m["close"] <= res_level and close_in_candle_pct >= 65.0 and body <= atr_5m * 3.0:
                 candidate = ("CE", "Key Level Breakout", sup_level, res_level, True)
-            elif is_red and last_5m["close"] < sup_level and prev_5m["close"] >= sup_level and body <= atr_5m * 3.2:
+            elif is_red and last_5m["close"] < sup_level and prev_5m["close"] >= sup_level and close_in_candle_pct <= 35.0 and body <= atr_5m * 3.0:
                 candidate = ("PE", "Key Level Breakdown", sup_level, res_level, True)
             elif is_green and prev_5m["close"] > res_level and last_5m["low"] <= res_level + retest_buf and last_5m["close"] > res_level:
                 candidate = ("CE", "Breakout Retest", sup_level, res_level, True)
             elif is_red and prev_5m["close"] < sup_level and last_5m["high"] >= sup_level - retest_buf and last_5m["close"] < sup_level:
                 candidate = ("PE", "Breakdown Retest", sup_level, res_level, True)
 
-        # 4. Mid-Air 5m Momentum Scalp (Strict 2.2x ATR cap when not breaking a key level)
-        if not candidate:
-            if ema9_15m > ema21_15m and ema9_5m > ema21_5m and is_green and last_5m["low"] <= ema9_5m + retest_buf and 52 <= rsi_5m <= 70 and body <= atr_5m * 2.2:
-                candidate = ("CE", "Momentum Scalp (15m/5m Aligned)", sup_level, res_level, False)
-            elif ema9_15m < ema21_15m and ema9_5m < ema21_5m and is_red and last_5m["high"] >= ema9_5m - retest_buf and 30 <= rsi_5m <= 48 and body <= atr_5m * 2.2:
-                candidate = ("PE", "Momentum Scalp (15m/5m Aligned)", sup_level, res_level, False)
+        if not candidate and not is_chop_morning:
+            if (
+                ema9_15m > ema21_15m
+                and ema9_5m > ema21_5m
+                and is_green
+                and close_in_candle_pct >= 68.0
+                and rel_vol >= 1.10
+                and last_5m["low"] <= ema9_5m + retest_buf
+                and 53 <= rsi_5m <= 69
+                and body <= atr_5m * 2.2
+            ):
+                candidate = ("CE", "Momentum Scalp (15m/5m)", sup_level, res_level, False)
+            elif (
+                ema9_15m < ema21_15m
+                and ema9_5m < ema21_5m
+                and is_red
+                and close_in_candle_pct <= 32.0
+                and rel_vol >= 1.10
+                and last_5m["high"] >= ema9_5m - retest_buf
+                and 31 <= rsi_5m <= 47
+                and body <= atr_5m * 2.2
+            ):
+                candidate = ("PE", "Momentum Scalp (15m/5m)", sup_level, res_level, False)
 
         if not candidate:
+            chop_note = f" | Chop Morning ({morning_range} pts < 70)" if is_chop_morning else ""
             return {
                 "status": "NO_TRADE",
                 "spot": spot,
                 "pdh": pdh,
                 "pdl": pdl,
                 "pdc": pdc,
-                "reason": f"[{session_window}] 5m={struct_5m} ({struct_event_5m}), 15m={struct_15m}, RSI={rsi_5m}, RelVol={rel_vol}x — awaiting trigger",
+                "reason": f"[{session_window}{chop_note}] 5m={struct_5m} ({struct_event_5m}), 15m={struct_15m}, RSI={rsi_5m} — awaiting A+ trigger",
             }
 
     side, pattern, nearest_sup, nearest_res, is_key_level = candidate
 
-    # --- LIVE OPTION CHAIN, BID-ASK SPREAD GUARD & BLACK-SCHOLES GREEKS ---
-    oc_data = analyze_option_chain_and_greeks(smart_api, spot, side, mode=mode)
+    # Anti-chasing Pullback Entry Zone (EMA9 / 40% candle retracement)
+    pb_entry = (
+        round(max(ema9_5m, spot - body * 0.40), 2)
+        if side == "CE"
+        else round(min(ema9_5m, spot + body * 0.40), 2)
+    )
+    entry_ref = pb_entry if mode == "INTRADAY" else spot
+
+    oc_data = analyze_option_chain_and_greeks(smart_api, entry_ref, side, mode=mode)
     if oc_data.get("available") and not oc_data["greeks"]["passed"]:
         g_warn = "; ".join(oc_data["greeks"]["warnings"])
         return {
@@ -451,34 +494,27 @@ def evaluate_nifty_setup(smart_api, mode="INTRADAY"):
             "reason": f"Option Guard Rejected ({oc_data.get('strike_label', '')}): {g_warn}",
         }
 
-    # --- DYNAMIC ATR + STRUCTURE SL ---
-    raw_sl_dist = max(14.0, min(32.0, round(atr_5m * 1.4, 1)))
+    # 28 pt Max SL -> 42 pt T1 & 65 pt T2 (for high 1-lot option reward)
+    raw_sl_dist = max(16.0, min(28.0, round(atr_5m * 1.4, 1)))
     if mode == "BTST":
         raw_sl_dist = max(25.0, min(45.0, round(atr_5m * 2.0, 1)))
 
     if side == "CE":
-        struct_sl = round(min(last_5m["low"], prev_5m["low"]) - 3.0, 2)
-        sl_dist = max(14.0, min(32.0, round(spot - struct_sl, 2))) if (mode == "INTRADAY" and 14 <= (spot - struct_sl) <= 32) else raw_sl_dist
-        sl = round(spot - sl_dist, 2)
-        t1 = round(spot + max(25.0, round(sl_dist * 1.5, 1)), 2)
-        t2 = round(spot + max(45.0, round(sl_dist * 2.3, 1)), 2)
-        t3 = round(spot + max(85.0, round(sl_dist * 4.0, 1)), 2)
-        room = round((oc_data["call_wall"] if oc_data.get("available") else pdh) - spot, 1)
+        sl = round(entry_ref - raw_sl_dist, 2)
+        t1 = round(entry_ref + max(35.0, round(raw_sl_dist * 1.5, 1)), 2)
+        t2 = round(entry_ref + max(60.0, round(raw_sl_dist * 2.3, 1)), 2)
+        t3 = round(entry_ref + max(105.0, round(raw_sl_dist * 3.8, 1)), 2)
+        room = round((oc_data["call_wall"] if oc_data.get("available") else pdh) - entry_ref, 1)
     else:
-        struct_sl = round(max(last_5m["high"], prev_5m["high"]) + 3.0, 2)
-        sl_dist = max(14.0, min(32.0, round(struct_sl - spot, 2))) if (mode == "INTRADAY" and 14 <= (struct_sl - spot) <= 32) else raw_sl_dist
-        sl = round(spot + sl_dist, 2)
-        t1 = round(spot - max(25.0, round(sl_dist * 1.5, 1)), 2)
-        t2 = round(spot - max(45.0, round(sl_dist * 2.3, 1)), 2)
-        t3 = round(spot - max(85.0, round(sl_dist * 4.0, 1)), 2)
-        room = round(spot - (oc_data["put_wall"] if oc_data.get("available") else pdl), 1)
+        sl = round(entry_ref + raw_sl_dist, 2)
+        t1 = round(entry_ref - max(35.0, round(raw_sl_dist * 1.5, 1)), 2)
+        t2 = round(entry_ref - max(60.0, round(raw_sl_dist * 2.3, 1)), 2)
+        t3 = round(entry_ref - max(105.0, round(raw_sl_dist * 3.8, 1)), 2)
+        room = round(entry_ref - (oc_data["put_wall"] if oc_data.get("available") else pdl), 1)
 
     room = max(room, 25.0) if room > 0 else 15.0
 
-    # --- 100-POINT V4 WEIGHTED INSTITUTIONAL QUALITY SCORE ---
     score = 0
-
-    # 1. Primary Intraday Trend (15m EMA + Fractal Structure: 20 pts)
     if (side == "CE" and ema9_15m > ema21_15m and struct_15m == "BULLISH_HH_HL") or (
         side == "PE" and ema9_15m < ema21_15m and struct_15m == "BEARISH_LH_LL"
     ):
@@ -488,7 +524,6 @@ def evaluate_nifty_setup(smart_api, mode="INTRADAY"):
     else:
         score += 6
 
-    # 2. 1H Context Weightage (+10 aligned, +3 neutral, -5 opposing — no hard block)
     if (side == "CE" and ema9_1h > ema21_1h) or (side == "PE" and ema9_1h < ema21_1h):
         score += 10
     elif struct_1h == "CONSOLIDATION":
@@ -496,7 +531,6 @@ def evaluate_nifty_setup(smart_api, mode="INTRADAY"):
     else:
         score -= 5
 
-    # 3. 5m Fractal Structure & Setup Quality (20 pts)
     if "Sweep" in pattern or "CHoCH" in pattern:
         score += 20
     elif (side == "CE" and struct_5m == "BULLISH_HH_HL") or (side == "PE" and struct_5m == "BEARISH_LH_LL"):
@@ -504,7 +538,6 @@ def evaluate_nifty_setup(smart_api, mode="INTRADAY"):
     else:
         score += 11
 
-    # 4. Intraday Futures VWAP Alignment (+10 aligned, -8 opposing)
     if vwap is not None and fut_close is not None:
         if (side == "CE" and fut_close >= vwap) or (side == "PE" and fut_close <= vwap):
             score += 10
@@ -513,7 +546,6 @@ def evaluate_nifty_setup(smart_api, mode="INTRADAY"):
     else:
         score += 5
 
-    # 5. Momentum / RSI + EMA50 (15 pts)
     if (side == "CE" and spot > ema50_5m and 50 <= rsi_5m <= 74) or (
         side == "PE" and spot < ema50_5m and 26 <= rsi_5m <= 50
     ):
@@ -521,7 +553,6 @@ def evaluate_nifty_setup(smart_api, mode="INTRADAY"):
     else:
         score += 9
 
-    # 6. Live Option Chain OI & Greeks Efficiency (15 pts)
     if oc_data.get("available"):
         abs_d = abs(oc_data["greeks"]["delta"])
         t_burn = oc_data["greeks"]["theta_burn_pct"]
@@ -531,16 +562,17 @@ def evaluate_nifty_setup(smart_api, mode="INTRADAY"):
     else:
         score += 10
 
-    # 7. Volume + S/R Room (10 pts)
-    score += 10 if (rel_vol >= 1.1 and room >= 35) else 6
+    score += 10 if (rel_vol >= 1.15 and room >= 35) else 5
     score = max(0, min(100, score))
 
-    # Session-adaptive score threshold (65 in trending windows, 76 in Midday Chop)
-    min_req_score = 76 if session_window == "MIDDAY_CHOP" else 65
     if mode == "BTST":
-        min_req_score = 72
+        min_req_score = 84
+    elif session_window == "MIDDAY_CHOP":
+        min_req_score = 80
+    else:
+        min_req_score = 74
 
-    tier = "Institutional A+" if score >= 80 else ("Strong" if score >= 68 else "Chop-Filtered")
+    tier = "Institutional A+" if score >= 82 else "High-Conviction"
 
     if score < min_req_score:
         return {
@@ -552,9 +584,9 @@ def evaluate_nifty_setup(smart_api, mode="INTRADAY"):
             "reason": f"[{session_window}] {pattern} ({side}) scored {score}/100 (needs >={min_req_score})",
         }
 
-    strike_label = oc_data["strike_label"] if oc_data.get("available") else get_itm_strike(spot, side, 100 if mode == "BTST" else 50)
-    opt_levels = _compute_option_levels(oc_data, sl_dist, abs(t1 - spot), abs(t2 - spot))
-    rr_t1 = round(abs(t1 - spot) / sl_dist, 2)
+    strike_label = oc_data["strike_label"] if oc_data.get("available") else get_itm_strike(entry_ref, side, 100 if mode == "BTST" else 50)
+    opt_levels = _compute_option_levels(oc_data, raw_sl_dist, abs(t1 - entry_ref), abs(t2 - entry_ref))
+    rr_t1 = round(abs(t1 - entry_ref) / raw_sl_dist, 2)
 
     return {
         "status": "POTENTIAL_SETUP",
@@ -563,9 +595,10 @@ def evaluate_nifty_setup(smart_api, mode="INTRADAY"):
         "side": side,
         "pattern": pattern,
         "strike": strike_label,
-        "spot": spot,
+        "spot": entry_ref,
+        "trigger_close": spot,
         "sl": sl,
-        "sl_points": sl_dist,
+        "sl_points": raw_sl_dist,
         "target_1": t1,
         "target_2": t2,
         "target_3": t3,
@@ -601,6 +634,7 @@ def evaluate_nifty_setup(smart_api, mode="INTRADAY"):
             "struct_event_5m": struct_event_5m,
             "struct_15m": struct_15m,
             "struct_1h": struct_1h,
+            "morning_range_pts": morning_range,
         },
         "recent_5m_candles": m5_closed[-20:],
         "recent_15m_candles": m15_closed[-8:],

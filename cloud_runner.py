@@ -11,6 +11,8 @@ IST = timezone(timedelta(hours=5, minutes=30))
 
 MAX_SIGNALS_PER_DAY = 3
 MAX_SL_PER_DAY = 2
+GENERAL_COOLDOWN_SEC = 1200      # 20 minutes between trades
+SAME_SIDE_SL_COOLDOWN_SEC = 2700 # 45 minutes block on same direction after SL hit
 
 
 def load_state(today_str):
@@ -69,7 +71,7 @@ def evaluate_trade_outcome(trade, current_spot):
         return f"⏳ Running ({round(entry - current_spot, 1):+} pts)"
 
 
-def count_sl_hits_today(trades, current_spot):
+def count_sl_hits_today(trades, current_spot, now_ist):
     sl_count = 0
     for t in trades:
         if t.get("sl_hit"):
@@ -78,14 +80,27 @@ def count_sl_hits_today(trades, current_spot):
         outcome = evaluate_trade_outcome(t, current_spot)
         if "❌ SL Hit" in outcome:
             t["sl_hit"] = True
+            t["sl_hit_iso"] = now_ist.isoformat()
             sl_count += 1
     return sl_count
+
+
+def is_same_side_sl_locked(trades, side, now_ist):
+    for t in reversed(trades):
+        if t.get("side") == side and t.get("sl_hit"):
+            sl_iso = t.get("sl_hit_iso") or t.get("entry_iso")
+            if sl_iso:
+                elapsed = (now_ist - datetime.fromisoformat(sl_iso)).total_seconds()
+                if elapsed < SAME_SIDE_SL_COOLDOWN_SEC:
+                    return True, int((SAME_SIDE_SL_COOLDOWN_SEC - elapsed) // 60)
+    return False, 0
 
 
 def format_v4_signal_message(setup, ai_result, is_btst=False):
     side = setup["side"]
     strike = setup["strike"]
     spot = setup["spot"]
+    trigger_close = setup.get("trigger_close", spot)
     sl = setup["sl"]
     sl_pts = setup["sl_points"]
     t1 = setup["target_1"]
@@ -110,7 +125,13 @@ def format_v4_signal_message(setup, ai_result, is_btst=False):
     header = (
         f"🌙 <b>INSTITUTIONAL BTST CALL — NIFTY {side}</b>"
         if is_btst
-        else f"{'🚀' if side == 'CE' else '🔻'} <b>NIFTY OPTIONS KING V4 – {side} SIGNAL</b>"
+        else f"{'🚀' if side == 'CE' else '🔻'} <b>NIFTY OPTIONS KING V4.4 – {side} SIGNAL</b>"
+    )
+
+    entry_line = (
+        f"• <b>Spot Entry:</b> {spot}\n"
+        if is_btst
+        else f"• <b>Pullback Entry Zone:</b> {spot} (Signal Close: {trigger_close})\n"
     )
 
     greeks_block = ""
@@ -129,13 +150,13 @@ def format_v4_signal_message(setup, ai_result, is_btst=False):
         f"{header}\n"
         f"━━━━━━━━━━━━━━━━━━\n"
         f"• <b>Setup:</b> {pattern} [{session_win}]\n"
-        f"• <b>Spot Entry:</b> {spot}\n"
+        f"{entry_line}"
         f"• <b>Strike Suggestion:</b> {strike}\n"
         f"• <b>Spot Stop Loss:</b> {sl} (-{sl_pts} pts)\n"
         f"• <b>Spot Target 1:</b> {t1} (Book 50%)\n"
         f"• <b>Spot Target 2:</b> {t2} (Trail SL to Cost)\n"
         f"• <b>Spot Target 3:</b> {t3} (1:4 Runner)\n"
-        f"• <b>V4 Apex Score:</b> {score}/100 ({tier})\n"
+        f"• <b>V4.4 Apex Score:</b> {score}/100 ({tier})\n"
         f"{greeks_block}"
         f"{hold_note}\n"
         f"<b>AI Chief Risk Officer Audit (PASS):</b>\n"
@@ -147,7 +168,7 @@ def format_v4_signal_message(setup, ai_result, is_btst=False):
 def run_single_cloud_check():
     now_ist = datetime.now(IST)
     today_str = now_ist.strftime("%Y-%m-%d")
-    print(f"V4 Cloud Scan Started at {today_str} {now_ist.strftime('%H:%M:%S IST')}")
+    print(f"V4.4 Cloud Scan Started at {today_str} {now_ist.strftime('%H:%M:%S IST')}")
 
     if now_ist.weekday() >= 5:
         print("Weekend — Market closed.")
@@ -188,15 +209,15 @@ def run_single_cloud_check():
             if state["macro_events"]
             else "  ✅ No High-Impact Macro Blackouts Today"
         )
-        phase = "Pre-Market Analysis (Live entries at 9:15 AM)" if current_hhmm < 915 else "Live Market Active"
+        phase = "Pre-Market Analysis (Live entries at 9:30 AM)" if current_hhmm < 930 else "Live Market Active"
         morning_msg = (
-            f"👑 <b>GOOD MORNING ADI — NIFTY OPTIONS KING V4 APEX LIVE!</b>\n"
+            f"👑 <b>GOOD MORNING ADI — NIFTY OPTIONS KING V4.4 APEX LIVE!</b>\n"
             f"📅 Date: {today_str} | ⏰ {now_ist.strftime('%I:%M %p')} IST\n"
             f"📡 Mode: <b>{phase}</b>\n"
             f"📊 NIFTY Spot: <b>{spot}</b>\n"
             f"🔺 PDH: {pdh} | 🔻 PDL: {pdl} | 📌 PDC: {pdc}\n"
-            f"🧠 V4 Engine: Fractal BOS/CHoCH + ORB + Liquidity Sweep + Futures VWAP + Greeks + OI\n"
-            f"🔒 Daily Locks: Max {MAX_SIGNALS_PER_DAY} Trades | Max {MAX_SL_PER_DAY} SL Stop\n"
+            f"🧠 V4.4 Engine: Pullback Limit Entry + Morning Chop Filter + Fractal BOS/CHoCH + Liquidity Sweep + Greeks\n"
+            f"🔒 Daily Locks: Max {MAX_SIGNALS_PER_DAY} Trades | Max {MAX_SL_PER_DAY} SL Stop | 45m Same-Side SL Guard\n"
             f"🛡️ <b>Today's Macro Shield:</b>\n{macro_lines}"
         )
         if send_telegram_message(morning_msg):
@@ -226,7 +247,7 @@ def run_single_cloud_check():
 
     spot = setup.get("spot", 0)
     trades_today = state.get("trades", [])
-    sl_hits_today = count_sl_hits_today(trades_today, spot) if spot > 0 else 0
+    sl_hits_today = count_sl_hits_today(trades_today, spot, now_ist) if spot > 0 else 0
 
     # 2. Institutional BTST Window (3:10 PM - 3:25 PM IST)
     if is_btst_window and not state.get("btst_checked", False):
@@ -263,6 +284,7 @@ def run_single_cloud_check():
                     state["last_signal_time"] = now_ist.isoformat()
                     state["trades"].append({
                         "time": now_ist.strftime("%I:%M %p") + " (BTST)",
+                        "entry_iso": now_ist.isoformat(),
                         "hour_bucket": now_ist.hour,
                         "side": setup["side"],
                         "strike": setup["strike"],
@@ -281,7 +303,7 @@ def run_single_cloud_check():
                 )
                 state["btst_checked"] = True
 
-    # 3. Live Intraday Scan with Daily Hard Locks
+    # 3. Live Intraday Scan with Daily Hard Locks & Anti-Revenge Guard
     elif not is_btst_window:
         if sl_hits_today >= MAX_SL_PER_DAY:
             reason = f"Daily Max SL Lock ({sl_hits_today}/{MAX_SL_PER_DAY}) reached — capital protected"
@@ -292,17 +314,21 @@ def run_single_cloud_check():
             print(reason)
             state["hourly_no_trade_reasons"].append(f"{now_ist.strftime('%H:%M')}: {reason}")
         elif setup.get("status") != "POTENTIAL_SETUP":
-            reason = setup.get("reason", "Awaiting clean V4 setup")
+            reason = setup.get("reason", "Awaiting clean V4.4 setup")
             print(f"Scan Result: NO_TRADE ({reason})")
             state["hourly_no_trade_reasons"].append(f"{now_ist.strftime('%H:%M')}: {reason}")
         else:
+            side_locked, mins_left = is_same_side_sl_locked(trades_today, setup["side"], now_ist)
             last_ts = state.get("last_signal_time")
             cooldown_ok = True
-            if last_ts:
+            if side_locked:
+                cooldown_ok = False
+                state["hourly_no_trade_reasons"].append(f"{now_ist.strftime('%H:%M')}: Same-side ({setup['side']}) SL cooldown ({mins_left}m left)")
+            elif last_ts:
                 elapsed = (now_ist - datetime.fromisoformat(last_ts)).total_seconds()
-                if elapsed < 300:
+                if elapsed < GENERAL_COOLDOWN_SEC:
                     cooldown_ok = False
-                    print(f"Cooldown active ({int(elapsed)}s elapsed).")
+                    print(f"20-min cooldown active ({int(elapsed)}s elapsed).")
 
             if cooldown_ok:
                 ai_result = validate_signal_with_gemini(setup)
@@ -315,6 +341,7 @@ def run_single_cloud_check():
                         state["last_signal_time"] = now_ist.isoformat()
                         state["trades"].append({
                             "time": now_ist.strftime("%I:%M %p"),
+                            "entry_iso": now_ist.isoformat(),
                             "hour_bucket": now_ist.hour,
                             "side": setup["side"],
                             "strike": setup["strike"],
@@ -356,7 +383,7 @@ def run_single_cloud_check():
 
             trades_summary = "\n".join(lines)
             report_msg = (
-                f"📊 <b>V4 HOURLY BOT AUDIT ({window_label})</b>\n"
+                f"📊 <b>V4.4 HOURLY BOT AUDIT ({window_label})</b>\n"
                 f"📍 Current NIFTY Spot: <b>{spot}</b>\n"
                 f"🔢 Trades Given (Last 1 Hr): <b>{len(hour_trades)}</b> | Perfect: <b>{perfect_count}</b>\n\n"
                 f"{trades_summary}\n\n"
@@ -365,10 +392,10 @@ def run_single_cloud_check():
         else:
             reasons = state.get("hourly_no_trade_reasons", [])
             unique_reasons = list(dict.fromkeys([r.split(": ", 1)[-1] for r in reasons[-6:]]))[:3]
-            reason_text = "\n".join([f"• {r}" for r in unique_reasons]) if unique_reasons else "• Awaiting clean V4 setup"
+            reason_text = "\n".join([f"• {r}" for r in unique_reasons]) if unique_reasons else "• Awaiting A+ V4.4 setup"
 
             report_msg = (
-                f"📊 <b>V4 HOURLY BOT AUDIT ({window_label})</b>\n"
+                f"📊 <b>V4.4 HOURLY BOT AUDIT ({window_label})</b>\n"
                 f"📍 Current NIFTY Spot: <b>{spot}</b>\n"
                 f"🔢 Trades Given (Last 1 Hr): <b>0</b>\n\n"
                 f"❓ <b>Trade Kyun Nahi Diya:</b>\n"
