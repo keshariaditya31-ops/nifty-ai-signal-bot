@@ -14,6 +14,25 @@ MAX_SL_PER_DAY = 2
 GENERAL_COOLDOWN_SEC = 1200      # 20 minutes between trades
 SAME_SIDE_SL_COOLDOWN_SEC = 2700 # 45 minutes block on same direction after SL hit
 
+# NSE Market Holidays (YYYY-MM-DD) — weekends (Sat/Sun) are automatically detected
+MARKET_HOLIDAYS = {
+    "2026-01-26",
+    "2026-03-03",
+    "2026-03-26",
+    "2026-03-31",
+    "2026-04-03",
+    "2026-04-14",
+    "2026-05-01",
+    "2026-05-28",
+    "2026-06-26",
+    "2026-09-14",
+    "2026-10-02",
+    "2026-10-20",
+    "2026-11-10",
+    "2026-11-24",
+    "2026-12-25",
+}
+
 
 def load_state(today_str):
     if os.path.exists(STATE_FILE):
@@ -31,6 +50,7 @@ def load_state(today_str):
         "macro_events": None,
         "last_signal_time": None,
         "last_hourly_report_slot": None,
+        "off_day_heartbeats": [],
         "trades": [],
         "hourly_no_trade_reasons": [],
     }
@@ -39,6 +59,41 @@ def load_state(today_str):
 def save_state(state):
     with open(STATE_FILE, "w") as f:
         json.dump(state, f, indent=2)
+
+
+def handle_trading_off_day_heartbeat(now_ist, today_str, state):
+    """Sends 3 heartbeat pings (10 AM, 2 PM, 6 PM IST) on weekends & market holidays."""
+    hhmm = now_ist.hour * 100 + now_ist.minute
+    sent_slots = state.setdefault("off_day_heartbeats", [])
+
+    slot = None
+    slot_label = ""
+    if 1000 <= hhmm <= 1025:
+        slot = "MORNING_10AM"
+        slot_label = "Morning Check (10:00 AM)"
+    elif 1400 <= hhmm <= 1425:
+        slot = "AFTERNOON_2PM"
+        slot_label = "Afternoon Check (2:00 PM)"
+    elif 1800 <= hhmm <= 1825:
+        slot = "EVENING_6PM"
+        slot_label = "Evening Check (6:00 PM)"
+
+    if not slot or slot in sent_slots:
+        print(f"Trading Off Day ({today_str}) — Heartbeat standby ({now_ist.strftime('%H:%M IST')}).")
+        return
+
+    day_type = "Weekend" if now_ist.weekday() >= 5 else "Market Holiday"
+    msg = (
+        f"💓 <b>I'm working, I'm not sleeping!</b>\n"
+        f"📅 Date: {today_str} ({day_type})\n"
+        f"⏰ Slot: <b>{slot_label}</b>\n"
+        f"🛡️ Status: <b>V4.4 Apex Cloud Engine Active & Standby</b>\n"
+        f"🚀 Ready for next live market open (9:00 AM IST)."
+    )
+    if send_telegram_message(msg):
+        sent_slots.append(slot)
+        save_state(state)
+        print(f"✅ Sent Off-Day Heartbeat: {slot}")
 
 
 def evaluate_trade_outcome(trade, current_spot):
@@ -170,8 +225,11 @@ def run_single_cloud_check():
     today_str = now_ist.strftime("%Y-%m-%d")
     print(f"V4.4 Cloud Scan Started at {today_str} {now_ist.strftime('%H:%M:%S IST')}")
 
-    if now_ist.weekday() >= 5:
-        print("Weekend — Market closed.")
+    state = load_state(today_str)
+
+    # Trading Off Day (Weekend Sat/Sun OR NSE Market Holiday) -> 3 Heartbeat Alerts (10 AM, 2 PM, 6 PM)
+    if now_ist.weekday() >= 5 or today_str in MARKET_HOLIDAYS:
+        handle_trading_off_day_heartbeat(now_ist, today_str, state)
         return
 
     current_hhmm = now_ist.hour * 100 + now_ist.minute
@@ -179,7 +237,6 @@ def run_single_cloud_check():
         print("Outside active window (9:00 AM - 3:30 PM IST).")
         return
 
-    state = load_state(today_str)
     if state.get("macro_events") is None:
         state["macro_events"] = get_todays_macro_events()
 
