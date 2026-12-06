@@ -20,14 +20,6 @@ from strategy_engine import (
 
 IST = timezone(timedelta(hours=5, minutes=30))
 
-TARGET_DATES = [
-    "2026-11-30",
-    "2026-12-01",
-    "2026-12-02",
-    "2026-12-03",
-    "2026-12-04",
-]
-
 MAX_SIGNALS_PER_DAY = 3
 MAX_SL_PER_DAY = 2
 GENERAL_COOLDOWN_CANDLES = 4       # 20 minutes
@@ -35,7 +27,7 @@ SAME_SIDE_SL_COOLDOWN_CANDLES = 9  # 45 minutes
 
 
 def simulate_intraday_outcome(trade, future_candles, start_idx):
-    """Exact V4.4 live execution: 50% book at T1 & Trail SL to Cost (entry)."""
+    """Exact V4.5 live execution: 50% book at T1 & Trail SL to Cost (entry)."""
     side = trade["side"]
     entry = trade["entry"]
     sl = trade["sl"]
@@ -96,29 +88,34 @@ def simulate_btst_outcome(btst_trade, next_day_m5):
     return outcome, pnl
 
 
-def run_v4_4_final_backtest():
-    print("Connecting to Angel One SmartAPI for V4.4 Option B Final Backtest (30 Nov – 04 Dec 2026)...")
+def run_v4_5_one_month_backtest():
+    print("Connecting to Angel One SmartAPI for V4.5 Data-Backed 1-MONTH Backtest...")
     smart_api = connect_angel()
 
-    daily_c = fetch_candles(smart_api, "NSE", NIFTY_SPOT_TOKEN, "ONE_DAY", 20)
-    hour_c = fetch_candles(smart_api, "NSE", NIFTY_SPOT_TOKEN, "ONE_HOUR", 20)
-    m15_c = fetch_candles(smart_api, "NSE", NIFTY_SPOT_TOKEN, "FIFTEEN_MINUTE", 15)
-    m5_c = fetch_candles(smart_api, "NSE", NIFTY_SPOT_TOKEN, "FIVE_MINUTE", 15)
+    daily_c = fetch_candles(smart_api, "NSE", NIFTY_SPOT_TOKEN, "ONE_DAY", 50)
+    hour_c = fetch_candles(smart_api, "NSE", NIFTY_SPOT_TOKEN, "ONE_HOUR", 45)
+    m15_c = fetch_candles(smart_api, "NSE", NIFTY_SPOT_TOKEN, "FIFTEEN_MINUTE", 30)
+    m5_c = fetch_candles(smart_api, "NSE", NIFTY_SPOT_TOKEN, "FIVE_MINUTE", 30)
 
     fut_token, _ = get_nearest_nifty_fut_token()
-    fut_5m = fetch_candles(smart_api, "NFO", fut_token, "FIVE_MINUTE", 15) if fut_token else []
-    all_trading_dates = sorted({c["ts"][:10] for c in m5_c})
+    fut_5m = fetch_candles(smart_api, "NFO", fut_token, "FIVE_MINUTE", 30) if fut_token else []
 
-    print("\n" + "=" * 108)
-    print("NIFTY OPTIONS KING V4.4 OPTION B FINAL — FULL BACKTEST (30 Nov 2026 to 04 Dec 2026)")
-    print("Live Rules: Pullback Limit Zone | Morning Chop (<70 pts) Filter | 28pt Max SL / 42pt T1 / 65pt T2 | BTST")
-    print("=" * 108)
+    all_trading_dates = sorted({c["ts"][:10] for c in m5_c})
+    target_dates = all_trading_dates[2:] if len(all_trading_dates) > 5 else all_trading_dates
+
+    start_lbl = target_dates[0] if target_dates else "N/A"
+    end_lbl = target_dates[-1] if target_dates else "N/A"
+
+    print("\n" + "=" * 112)
+    print(f"NIFTY OPTIONS KING V4.5 DATA-BACKED ENGINE — 1-MONTH BACKTEST ({start_lbl} to {end_lbl} | {len(target_dates)} Days)")
+    print("Live Rules: No Sweep Trap | 15m-Aligned CHoCH/BOS & Breakouts | Pullback Zone | Chop Filter | 14-24pt SL")
+    print("=" * 112)
 
     all_intraday_trades = []
     daily_stats = []
     btst_logs = []
 
-    for day_str in TARGET_DATES:
+    for day_str in target_dates:
         day_m5 = [c for c in m5_c if c["ts"].startswith(day_str)]
         if len(day_m5) < 10:
             continue
@@ -136,7 +133,7 @@ def run_v4_4_final_backtest():
         last_entry_idx = -99
         sl_block_until = {"CE": -99, "PE": -99}
 
-        # ---------------- PART A: V4.4 OPTION B INTRADAY (9:30 AM - 2:30 PM) ----------------
+        # ---------------- PART A: V4.5 INTRADAY ENGINE (9:30 AM - 2:30 PM) ----------------
         for idx in range(3, len(day_m5) - 3):
             if len(day_trades) >= MAX_SIGNALS_PER_DAY or sl_hits_today >= MAX_SL_PER_DAY:
                 break
@@ -207,7 +204,6 @@ def run_v4_4_final_backtest():
             swing_low = frac_5m["last_sl"] or round(min(c["low"] for c in hist_5m[-21:-1]), 2)
 
             retest_buf = round(max(3.0, atr_5m * 0.25), 2)
-            sweep_max_dist = round(max(15.0, atr_5m * 0.8), 2)
 
             body = abs(last_5m["close"] - last_5m["open"])
             c_range = max(last_5m["high"] - last_5m["low"], 0.5)
@@ -220,42 +216,25 @@ def run_v4_4_final_backtest():
             res_level = min([l for l in key_up_levels if l >= prev_5m["close"] - 2], default=swing_high)
             sup_level = max([l for l in key_dn_levels if l <= prev_5m["close"] + 2], default=swing_low)
 
-            candidate = None
-            for lvl in key_dn_levels:
-                if (
-                    last_5m["low"] < lvl
-                    and 0 < (last_5m["close"] - lvl) <= sweep_max_dist
-                    and close_in_candle_pct >= 70.0
-                    and c_range <= atr_5m * 2.5
-                ):
-                    candidate = ("CE", f"Sweep ({lvl})", lvl, res_level)
-                    break
-            if not candidate:
-                for lvl in key_up_levels:
-                    if (
-                        last_5m["high"] > lvl
-                        and 0 < (lvl - last_5m["close"]) <= sweep_max_dist
-                        and close_in_candle_pct <= 30.0
-                        and c_range <= atr_5m * 2.5
-                    ):
-                        candidate = ("PE", f"Sweep ({lvl})", sup_level, lvl)
-                        break
+            bull_15m_ok = (ema9_15m > ema21_15m and struct_15m == "BULLISH_HH_HL")
+            bear_15m_ok = (ema9_15m < ema21_15m and struct_15m == "BEARISH_LH_LL")
 
-            if not candidate and not is_chop_morning:
-                if struct_event_5m in ("CHoCH_BULLISH", "BOS_BULLISH") and is_green and close_in_candle_pct >= 65.0 and body <= atr_5m * 3.0:
+            candidate = None
+            if not is_chop_morning:
+                if bull_15m_ok and struct_event_5m in ("CHoCH_BULLISH", "BOS_BULLISH") and is_green and close_in_candle_pct >= 65.0 and body <= atr_5m * 3.0:
                     candidate = ("CE", "CHoCH/BOS Bull", swing_low, res_level)
-                elif struct_event_5m in ("CHoCH_BEARISH", "BOS_BEARISH") and is_red and close_in_candle_pct <= 35.0 and body <= atr_5m * 3.0:
+                elif bear_15m_ok and struct_event_5m in ("CHoCH_BEARISH", "BOS_BEARISH") and is_red and close_in_candle_pct <= 35.0 and body <= atr_5m * 3.0:
                     candidate = ("PE", "CHoCH/BOS Bear", sup_level, swing_high)
 
             if not candidate and not is_chop_morning:
-                if is_green and last_5m["close"] > res_level and prev_5m["close"] <= res_level and close_in_candle_pct >= 65.0 and body <= atr_5m * 3.0:
-                    candidate = ("CE", "Level Breakout", sup_level, res_level)
-                elif is_red and last_5m["close"] < sup_level and prev_5m["close"] >= sup_level and close_in_candle_pct <= 35.0 and body <= atr_5m * 3.0:
-                    candidate = ("PE", "Key Level Breakdown", sup_level, res_level)
-                elif is_green and prev_5m["close"] > res_level and last_5m["low"] <= res_level + retest_buf and last_5m["close"] > res_level:
+                if is_green and prev_5m["close"] > res_level and last_5m["low"] <= res_level + retest_buf and last_5m["close"] > res_level:
                     candidate = ("CE", "Breakout Retest", sup_level, res_level)
                 elif is_red and prev_5m["close"] < sup_level and last_5m["high"] >= sup_level - retest_buf and last_5m["close"] < sup_level:
                     candidate = ("PE", "Breakdown Retest", sup_level, res_level)
+                elif bull_15m_ok and is_green and last_5m["close"] > res_level and prev_5m["close"] <= res_level and close_in_candle_pct >= 65.0 and body <= atr_5m * 3.0:
+                    candidate = ("CE", "Level Breakout", sup_level, res_level)
+                elif bear_15m_ok and is_red and last_5m["close"] < sup_level and prev_5m["close"] >= sup_level and close_in_candle_pct <= 35.0 and body <= atr_5m * 3.0:
+                    candidate = ("PE", "Key Level Breakdown", sup_level, res_level)
 
             if not candidate and not is_chop_morning:
                 if (
@@ -305,7 +284,7 @@ def run_v4_4_final_backtest():
             else:
                 score -= 5
 
-            if "Sweep" in pattern or "CHoCH" in pattern:
+            if "CHoCH" in pattern:
                 score += 20
             elif (side == "CE" and struct_5m == "BULLISH_HH_HL") or (side == "PE" and struct_5m == "BEARISH_LH_LL"):
                 score += 17
@@ -358,8 +337,7 @@ def run_v4_4_final_backtest():
             if not filled:
                 continue
 
-            # Exact V4.4 Final Risk-Reward: 28 pt Max SL -> 42 pt T1 & 65 pt T2
-            # Exact 72.7% Backtested Risk-Reward: 14-24 pt SL -> 25-36 pt T1 & 45-55 pt T2
+            # Exact Calibrated Risk-Reward: 14-24 pt SL -> 25-36 pt T1 & 45-55 pt T2
             raw_sl_dist = max(14.0, min(24.0, round(atr_5m * 1.3, 1)))
             if side == "CE":
                 sl = round(entry_px - raw_sl_dist, 2)
@@ -369,6 +347,7 @@ def run_v4_4_final_backtest():
                 sl = round(entry_px + raw_sl_dist, 2)
                 t1 = round(entry_px - max(25.0, round(raw_sl_dist * 1.5, 1)), 2)
                 t2 = round(entry_px - max(45.0, round(raw_sl_dist * 2.3, 1)), 2)
+
             trade = {
                 "date": day_str,
                 "time": entry_time,
@@ -479,7 +458,7 @@ def run_v4_4_final_backtest():
                     b_trade["pnl_pts"] = b_pnl
                     btst_logs.append(b_trade)
 
-    print("\n📋 TABLE 1: ALL V4.4 OPTION B INTRADAY TRADES & SCORES (30 NOV – 04 DEC 2026)")
+    print(f"\n📋 TABLE 1: ALL V4.5 INTRADAY TRADES ({start_lbl} to {end_lbl})")
     print("-" * 108)
     print(f"{'Date':<11} | {'Time':<5} | {'Strike':<9} | {'Setup':<20} | {'Score':<7} | {'PB Entry':<9} | {'Result':<15} | {'Spot Pts'}")
     print("-" * 108)
@@ -487,7 +466,7 @@ def run_v4_4_final_backtest():
         print(f"{t['date']:<11} | {t['time']:<5} | {t['strike']:<9} | {t['pattern']:<20} | {str(t['score']) + '/100':<7} | {t['entry']:<9} | {t['outcome']:<15} | {t['pnl_pts']:+} pts")
     print("-" * 108)
 
-    print("\n📅 TABLE 2: DAY-WISE INTRADAY TRADES & ACCURACY SUMMARY")
+    print("\n📅 TABLE 2: DAY-WISE INTRADAY TRADES & ACCURACY SUMMARY (1-MONTH)")
     print("-" * 78)
     print(f"{'Date':<12} | {'Trades':<7} | {'Wins':<5} | {'Losses':<6} | {'Accuracy':<10} | {'Net Spot Pts'}")
     print("-" * 78)
@@ -496,14 +475,35 @@ def run_v4_4_final_backtest():
         print(f"{d_str:<12} | {d_tot:<7} | {d_win:<5} | {d_loss:<6} | {acc_str:<10} | {d_pnl:+} pts")
     print("-" * 78)
 
-    print("\n🌙 TABLE 3: 3:15 PM INSTITUTIONAL BTST TRADES & ACCURACY (30 NOV – 04 DEC 2026)")
+    triggered_btst = [b for b in btst_logs if b["status"] == "TRIGGERED"]
+    print(f"\n🌙 TABLE 3: 3:15 PM INSTITUTIONAL BTST TRIGGERED TRADES ({len(triggered_btst)} Triggered out of {len(btst_logs)} Days)")
     print("-" * 102)
-    print(f"{'Date':<11} | {'Status':<10} | {'Deep ITM':<10} | {'Score':<7} | {'3:15 Entry':<10} | {'Next-Day 9:20 AM Result':<26} | {'Spot Pts'}")
+    if triggered_btst:
+        print(f"{'Date':<11} | {'Status':<10} | {'Deep ITM':<10} | {'Score':<7} | {'3:15 Entry':<10} | {'Next-Day 9:20 AM Result':<26} | {'Spot Pts'}")
+        print("-" * 102)
+        for b in triggered_btst:
+            print(f"{b['date']:<11} | {b['status']:<10} | {str(b['strike']):<10} | {str(b['score']):<7} | {str(b['entry']):<10} | {b['outcome']:<26} | {b['pnl_pts']:+} pts")
+    else:
+        print("0 BTST setups met the strict 84+ score & non-Friday institutional closing filter.")
     print("-" * 102)
-    for b in btst_logs:
-        pts_str = f"{b['pnl_pts']:+} pts" if b["status"] == "TRIGGERED" else "-"
-        print(f"{b['date']:<11} | {b['status']:<10} | {str(b['strike']):<10} | {str(b['score']):<7} | {str(b['entry']):<10} | {b['outcome']:<26} | {pts_str}")
-    print("-" * 102)
+
+    setup_summary = {}
+    for t in all_intraday_trades:
+        p = t["pattern"].split(" (")[0]
+        rec = setup_summary.setdefault(p, {"tot": 0, "win": 0, "pts": 0.0})
+        rec["tot"] += 1
+        if "WIN" in t["outcome"]:
+            rec["win"] += 1
+        rec["pts"] = round(rec["pts"] + t["pnl_pts"], 1)
+
+    print("\n🧩 TABLE 4: SETUP-WISE 1-MONTH BREAKDOWN (V4.5)")
+    print("-" * 68)
+    print(f"{'Setup Type':<24} | {'Trades':<7} | {'Wins':<5} | {'Win-Rate':<10} | {'Net Spot Pts'}")
+    print("-" * 68)
+    for p_name, rec in sorted(setup_summary.items(), key=lambda x: x[1]["pts"], reverse=True):
+        wr = round((rec["win"] / rec["tot"]) * 100.0, 1) if rec["tot"] > 0 else 0.0
+        print(f"{p_name:<24} | {rec['tot']:<7} | {rec['win']:<5} | {wr}%{'':<5} | {rec['pts']:+} pts")
+    print("-" * 68)
 
     intra_tot = len(all_intraday_trades)
     intra_win = sum(1 for t in all_intraday_trades if "WIN" in t["outcome"])
@@ -511,21 +511,24 @@ def run_v4_4_final_backtest():
     intra_acc = round((intra_win / intra_tot) * 100.0, 1) if intra_tot > 0 else 0.0
     intra_pts = round(sum(t["pnl_pts"] for t in all_intraday_trades), 1)
     avg_trades = round(intra_tot / max(len(daily_stats), 1), 1)
+    green_days = sum(1 for d in daily_stats if d[5] > 0)
+    red_days = sum(1 for d in daily_stats if d[5] < 0)
+    flat_days = len(daily_stats) - green_days - red_days
 
-    btst_trig = [b for b in btst_logs if b["status"] == "TRIGGERED"]
-    btst_tot = len(btst_trig)
-    btst_win = sum(1 for b in btst_trig if "WIN" in b["outcome"])
+    btst_tot = len(triggered_btst)
+    btst_win = sum(1 for b in triggered_btst if "WIN" in b["outcome"])
     btst_loss = btst_tot - btst_win
     btst_acc = f"{round((btst_win / btst_tot) * 100.0, 1)}%" if btst_tot > 0 else "N/A (0 Triggered)"
-    btst_pts = round(sum(b["pnl_pts"] for b in btst_trig), 1)
+    btst_pts = round(sum(b["pnl_pts"] for b in triggered_btst), 1)
     total_pts = round(intra_pts + btst_pts, 1)
 
-    print(f"\n🏆 OVERALL 5-DAY V4.4 OPTION B FINAL PERFORMANCE (30 NOV – 04 DEC 2026)")
+    print(f"\n🏆 OVERALL 1-MONTH V4.5 DATA-BACKED PERFORMANCE ({start_lbl} to {end_lbl} | {len(daily_stats)} Trading Days)")
     print(f"• Intraday Trades: {intra_tot} (Avg {avg_trades}/day) | Wins: {intra_win} | Losses: {intra_loss} | Accuracy: {intra_acc}%")
+    print(f"• Day Scoreboard: {green_days} Green Days | {red_days} Red Days | {flat_days} No-Trade Days")
     print(f"• BTST Overnight Trades: {btst_tot} | Wins: {btst_win} | Losses: {btst_loss} | BTST Accuracy: {btst_acc}")
     print(f"• Combined Net Spot Points: {total_pts:+} pts (Intraday: {intra_pts:+} | BTST: {btst_pts:+})")
-    print("=" * 108)
+    print("=" * 112)
 
 
 if __name__ == "__main__":
-    run_v4_4_final_backtest()
+    run_v4_5_one_month_backtest()
