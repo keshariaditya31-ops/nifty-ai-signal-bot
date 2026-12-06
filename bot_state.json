@@ -1,37 +1,13 @@
 {
-  "date": "2026-12-04",
-  "morning_alert_sent": true,
+  "date": "2026-12-06",
+  "morning_alert_sent": false,
+  "btst_checked": false,
+  "macro_events": null,
   "last_signal_time": null,
-  "last_hourly_report_slot": "15:30",
+  "last_hourly_report_slot": null,
+  "off_day_heartbeats": [
+    "MORNING_10AM"
+  ],
   "trades": [],
-  "hourly_no_trade_reasons": [
-    "15:35: 5m=BULLISH_HH_HL, 15m=Bull, RSI=59.54, RelVol=1.86x \u2014 no clean trigger"
-  ],
-  "macro_events": [
-    {
-      "title": "RBI MPC Policy Decision",
-      "start": "10:00",
-      "end": "12:30",
-      "impact": "High"
-    },
-    {
-      "title": "USD - Average Hourly Earnings m/m",
-      "start": "18:30",
-      "end": "19:30",
-      "impact": "High"
-    },
-    {
-      "title": "USD - Non-Farm Employment Change",
-      "start": "18:30",
-      "end": "19:30",
-      "impact": "High"
-    },
-    {
-      "title": "USD - Unemployment Rate",
-      "start": "18:30",
-      "end": "19:30",
-      "impact": "High"
-    }
-  ],
-  "btst_checked": true
+  "hourly_no_trade_reasons": []
 }
