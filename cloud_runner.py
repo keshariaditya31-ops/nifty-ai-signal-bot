@@ -11,8 +11,8 @@ IST = timezone(timedelta(hours=5, minutes=30))
 
 MAX_SIGNALS_PER_DAY = 3
 MAX_SL_PER_DAY = 2
-GENERAL_COOLDOWN_SEC = 1200      # 20 minutes between trades
-SAME_SIDE_SL_COOLDOWN_SEC = 2700 # 45 minutes block on same direction after SL hit
+GENERAL_COOLDOWN_SEC = 600        # 10 minutes between consecutive trades (V4.8)
+SAME_SIDE_SL_COOLDOWN_SEC = 2700  # 45 minutes cooldown on same direction after an SL hit
 
 # NSE Market Holidays (YYYY-MM-DD) — weekends (Sat/Sun) are automatically detected
 MARKET_HOLIDAYS = {
