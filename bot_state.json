@@ -1,15 +1,11 @@
 {
-  "date": "2026-12-06",
-  "morning_alert_sent": false,
+  "date": "2026-12-07",
+  "morning_alert_sent": true,
   "btst_checked": false,
-  "macro_events": null,
+  "macro_events": [],
   "last_signal_time": null,
   "last_hourly_report_slot": null,
-  "off_day_heartbeats": [
-    "MORNING_10AM",
-    "AFTERNOON_2PM",
-    "EVENING_6PM"
-  ],
+  "off_day_heartbeats": [],
   "trades": [],
   "hourly_no_trade_reasons": []
 }
