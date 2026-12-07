@@ -9,6 +9,7 @@
   "trades": [],
   "hourly_no_trade_reasons": [
     "13:05: [MIDDAY_CHOP] 5m=BULLISH_HH_HL (NONE), 15m=BEARISH_LH_LL, RSI=54.27 \u2014 awaiting A+ trigger",
-    "13:10: Temporary broker API throttle"
+    "13:10: Temporary broker API throttle",
+    "13:15: [MIDDAY_CHOP] 5m=BULLISH_HH_HL (NONE), 15m=BEARISH_LH_LL, RSI=54.96 \u2014 awaiting A+ trigger"
   ]
 }
