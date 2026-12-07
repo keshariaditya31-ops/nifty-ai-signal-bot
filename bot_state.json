@@ -7,5 +7,7 @@
   "last_hourly_report_slot": "15:30",
   "off_day_heartbeats": [],
   "trades": [],
-  "hourly_no_trade_reasons": []
+  "hourly_no_trade_reasons": [
+    "15:35: [LATE_SESSION_LOCKED] Fresh intraday entries restricted to 9:30 AM \u2013 2:30 PM IST"
+  ]
 }
