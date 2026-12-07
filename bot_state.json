@@ -8,6 +8,7 @@
   "off_day_heartbeats": [],
   "trades": [],
   "hourly_no_trade_reasons": [
-    "11:05: Insufficient historical candle data"
+    "11:05: Insufficient historical candle data",
+    "11:10: Temporary broker API throttle"
   ]
 }
