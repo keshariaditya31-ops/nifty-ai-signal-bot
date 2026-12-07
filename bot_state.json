@@ -8,6 +8,7 @@
   "off_day_heartbeats": [],
   "trades": [],
   "hourly_no_trade_reasons": [
-    "12:05: [MIDDAY_CHOP] 5m=BULLISH_HH_HL (NONE), 15m=CONSOLIDATION, RSI=49.28 \u2014 awaiting A+ trigger"
+    "12:05: [MIDDAY_CHOP] 5m=BULLISH_HH_HL (NONE), 15m=CONSOLIDATION, RSI=49.28 \u2014 awaiting A+ trigger",
+    "12:10: [MIDDAY_CHOP] 5m=BULLISH_HH_HL (NONE), 15m=CONSOLIDATION, RSI=50.0 \u2014 awaiting A+ trigger"
   ]
 }
