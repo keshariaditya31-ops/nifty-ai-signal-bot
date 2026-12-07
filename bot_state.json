@@ -4,20 +4,8 @@
   "btst_checked": false,
   "macro_events": [],
   "last_signal_time": null,
-  "last_hourly_report_slot": "11:00",
+  "last_hourly_report_slot": "12:00",
   "off_day_heartbeats": [],
   "trades": [],
-  "hourly_no_trade_reasons": [
-    "11:05: Insufficient historical candle data",
-    "11:10: Temporary broker API throttle",
-    "11:15: [MORNING_TREND] 5m=CONSOLIDATION (NONE), 15m=BULLISH_HH_HL, RSI=62.07 \u2014 awaiting A+ trigger",
-    "11:20: Temporary broker API throttle",
-    "11:25: Temporary broker API throttle",
-    "11:31: [MORNING_TREND] 5m=BULLISH_HH_HL (NONE), 15m=BULLISH_HH_HL, RSI=54.29 \u2014 awaiting A+ trigger",
-    "11:35: [MORNING_TREND] 5m=BULLISH_HH_HL (NONE), 15m=BULLISH_HH_HL, RSI=55.65 \u2014 awaiting A+ trigger",
-    "11:40: [MORNING_TREND] 5m=BULLISH_HH_HL (NONE), 15m=BULLISH_HH_HL, RSI=52.69 \u2014 awaiting A+ trigger",
-    "11:45: Temporary broker API throttle",
-    "11:50: [MIDDAY_CHOP] 5m=BULLISH_HH_HL (NONE), 15m=BULLISH_HH_HL, RSI=51.74 \u2014 awaiting A+ trigger",
-    "11:55: [MIDDAY_CHOP] 5m=BULLISH_HH_HL (NONE), 15m=BULLISH_HH_HL, RSI=49.38 \u2014 awaiting A+ trigger"
-  ]
+  "hourly_no_trade_reasons": []
 }
