@@ -11,6 +11,7 @@
     "12:05: [MIDDAY_CHOP] 5m=BULLISH_HH_HL (NONE), 15m=CONSOLIDATION, RSI=49.28 \u2014 awaiting A+ trigger",
     "12:10: [MIDDAY_CHOP] 5m=BULLISH_HH_HL (NONE), 15m=CONSOLIDATION, RSI=50.0 \u2014 awaiting A+ trigger",
     "12:15: [MIDDAY_CHOP] 5m=BULLISH_HH_HL (NONE), 15m=CONSOLIDATION, RSI=46.22 \u2014 awaiting A+ trigger",
-    "12:20: Temporary broker API throttle"
+    "12:20: Temporary broker API throttle",
+    "12:25: [MIDDAY_CHOP] 5m=CONSOLIDATION (NONE), 15m=CONSOLIDATION, RSI=45.06 \u2014 awaiting A+ trigger"
   ]
 }
