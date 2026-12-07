@@ -7,5 +7,7 @@
   "last_hourly_report_slot": null,
   "off_day_heartbeats": [],
   "trades": [],
-  "hourly_no_trade_reasons": []
+  "hourly_no_trade_reasons": [
+    "09:15: Insufficient historical candle data"
+  ]
 }
