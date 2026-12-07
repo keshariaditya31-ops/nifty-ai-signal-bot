@@ -42,6 +42,7 @@ def load_state(today_str):
             if data.get("date") == today_str:
                 data.setdefault("api_health_state", "OK")
                 data.setdefault("last_api_issue", "")
+                data.setdefault("notified_blockers", [])
                 return data
         except Exception:
             pass
@@ -57,12 +58,34 @@ def load_state(today_str):
         "hourly_no_trade_reasons": [],
         "api_health_state": "OK",
         "last_api_issue": "",
+        "notified_blockers": [],
     }
 
 
 def save_state(state):
     with open(STATE_FILE, "w", encoding="utf-8") as f:
         json.dump(state, f, indent=2)
+
+
+def notify_instant_blocker(state, now_ist, blocker_key, title, detail, spot=0):
+    """
+    Sends an immediate 1-time Telegram alert whenever ANY issue or rule prevents the bot
+    from giving trades, without waiting for the hourly audit (zero-spam deduplicated).
+    """
+    notified = state.setdefault("notified_blockers", [])
+    if blocker_key in notified:
+        return
+    time_str = now_ist.strftime("%I:%M %p IST")
+    spot_line = f"\n📊 Current NIFTY Spot: <b>{spot}</b>" if spot and spot > 0 else ""
+    msg = (
+        f"🔔 <b>INSTANT BOT BLOCKER ALERT ({time_str})</b>\n"
+        f"⚠️ <b>Status:</b> {title}\n"
+        f"📌 <b>Reason:</b> {detail}{spot_line}\n"
+        f"🛡️ <i>Bot is active and will resume signals automatically once cleared.</i>"
+    )
+    if send_telegram_message(msg):
+        notified.append(blocker_key)
+        save_state(state)
 
 
 def handle_api_health_alert(state, now_ist, health_status, issue_detail="", spot=0):
@@ -386,6 +409,13 @@ def run_single_cloud_check():
     if is_blocked:
         print(f"Scan Result: NO_TRADE ({block_reason})")
         state["hourly_no_trade_reasons"].append(f"{now_ist.strftime('%H:%M')}: {block_reason}")
+        notify_instant_blocker(
+            state,
+            now_ist,
+            blocker_key=f"MACRO:{block_reason}",
+            title="High-Impact Macro Event Blackout",
+            detail=f"{block_reason} — Fresh entries paused until event window ends.",
+        )
         save_state(state)
         return
 
@@ -415,6 +445,17 @@ def run_single_cloud_check():
 
     trades_today = state.get("trades", [])
     sl_hits_today = count_sl_hits_today(trades_today, spot, now_ist) if spot > 0 else 0
+
+    # Instant Alert if 2nd SL hit just triggered daily trading lock
+    if sl_hits_today >= MAX_SL_PER_DAY:
+        notify_instant_blocker(
+            state,
+            now_ist,
+            blocker_key="DAILY_MAX_SL_LOCK",
+            title=f"Daily Max SL Lock Triggered ({sl_hits_today}/{MAX_SL_PER_DAY} SL Hit)",
+            detail="Capital protection lock activated — no further trades will be given today.",
+            spot=spot,
+        )
 
     # 2. Institutional BTST Window (3:10 PM - 3:25 PM IST)
     if is_btst_window and not state.get("btst_checked", False):
@@ -480,6 +521,15 @@ def run_single_cloud_check():
         reason = setup.get("reason", "No valid V4.8 setup")
         print(f"Scan Result: NO_TRADE ({reason})")
         state["hourly_no_trade_reasons"].append(f"{now_ist.strftime('%H:%M')}: {reason}")
+        if "Option Guard Rejected" in reason:
+            notify_instant_blocker(
+                state,
+                now_ist,
+                blocker_key=f"OPT_GUARD:{now_ist.hour}:{reason[:35]}",
+                title="Option Greeks / Spread Guard Blocked Setup",
+                detail=reason,
+                spot=spot,
+            )
         save_state(state)
         maybe_send_hourly_report(now_ist, state, spot, sl_hits_today)
         return
@@ -489,6 +539,14 @@ def run_single_cloud_check():
         msg = f"Daily Max Trades ({MAX_SIGNALS_PER_DAY}/{MAX_SIGNALS_PER_DAY}) reached"
         print(f"Scan Result: NO_TRADE ({msg})")
         state["hourly_no_trade_reasons"].append(f"{now_ist.strftime('%H:%M')}: {msg}")
+        notify_instant_blocker(
+            state,
+            now_ist,
+            blocker_key="DAILY_MAX_TRADES_LOCK",
+            title=f"Daily Max Trades Quota Completed ({MAX_SIGNALS_PER_DAY}/{MAX_SIGNALS_PER_DAY})",
+            detail="All 3 daily signal slots used — no further alerts today.",
+            spot=spot,
+        )
         save_state(state)
         maybe_send_hourly_report(now_ist, state, spot, sl_hits_today)
         return
@@ -528,6 +586,14 @@ def run_single_cloud_check():
                     msg = f"45m Same-Side ({side}) SL Guard active ({rem}m remaining)"
                     print(f"Scan Result: NO_TRADE ({msg})")
                     state["hourly_no_trade_reasons"].append(f"{now_ist.strftime('%H:%M')}: {msg}")
+                    notify_instant_blocker(
+                        state,
+                        now_ist,
+                        blocker_key=f"SL_GUARD_{side}_{t.get('sl_hit_time')}",
+                        title=f"45m Same-Side ({side}) SL Guard Blocked Setup",
+                        detail=f"{setup['pattern']} ({setup['strike']}) skipped — {rem} mins left on {side} cooldown.",
+                        spot=spot,
+                    )
                     save_state(state)
                     maybe_send_hourly_report(now_ist, state, spot, sl_hits_today)
                     return
@@ -541,6 +607,14 @@ def run_single_cloud_check():
         veto_reason = ai_audit.get("risk_warning", "AI Risk Officer Veto")
         print(f"Scan Result: NO_TRADE (AI Veto: {veto_reason})")
         state["hourly_no_trade_reasons"].append(f"{now_ist.strftime('%H:%M')}: AI Veto ({veto_reason})")
+        notify_instant_blocker(
+            state,
+            now_ist,
+            blocker_key=f"AI_VETO:{now_ist.hour}:{setup['pattern']}:{side}",
+            title=f"AI Chief Risk Officer Vetoed {setup['strike']} ({setup['pattern']})",
+            detail=veto_reason,
+            spot=spot,
+        )
         save_state(state)
         maybe_send_hourly_report(now_ist, state, spot, sl_hits_today)
         return
