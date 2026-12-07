@@ -16,6 +16,7 @@
     "10:31: Temporary broker API throttle",
     "10:35: Temporary broker API throttle",
     "10:40: Insufficient historical candle data",
-    "10:45: Insufficient historical candle data"
+    "10:45: Insufficient historical candle data",
+    "10:50: Temporary broker API throttle"
   ]
 }
