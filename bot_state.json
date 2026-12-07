@@ -9,6 +9,7 @@
   "trades": [],
   "hourly_no_trade_reasons": [
     "10:05: Temporary broker API throttle",
-    "10:10: Insufficient historical candle data"
+    "10:10: Insufficient historical candle data",
+    "10:15: Insufficient historical candle data"
   ]
 }
