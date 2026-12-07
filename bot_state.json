@@ -9,6 +9,7 @@
   "trades": [],
   "hourly_no_trade_reasons": [
     "09:15: Insufficient historical candle data",
-    "09:20: Insufficient historical candle data"
+    "09:20: Insufficient historical candle data",
+    "09:25: Insufficient historical candle data"
   ]
 }
