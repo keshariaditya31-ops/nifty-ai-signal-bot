@@ -11,6 +11,7 @@
     "11:05: Insufficient historical candle data",
     "11:10: Temporary broker API throttle",
     "11:15: [MORNING_TREND] 5m=CONSOLIDATION (NONE), 15m=BULLISH_HH_HL, RSI=62.07 \u2014 awaiting A+ trigger",
-    "11:20: Temporary broker API throttle"
+    "11:20: Temporary broker API throttle",
+    "11:25: Temporary broker API throttle"
   ]
 }
