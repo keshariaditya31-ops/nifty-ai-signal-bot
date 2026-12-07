@@ -4,20 +4,8 @@
   "btst_checked": false,
   "macro_events": [],
   "last_signal_time": null,
-  "last_hourly_report_slot": "14:00",
+  "last_hourly_report_slot": "15:00",
   "off_day_heartbeats": [],
   "trades": [],
-  "hourly_no_trade_reasons": [
-    "14:05: [AFTERNOON_TREND] 5m=BEARISH_LH_LL (NONE), 15m=CONSOLIDATION, RSI=48.78 \u2014 awaiting A+ trigger",
-    "14:10: [AFTERNOON_TREND] 5m=BEARISH_LH_LL (NONE), 15m=CONSOLIDATION, RSI=51.38 \u2014 awaiting A+ trigger",
-    "14:15: Temporary broker API throttle",
-    "14:20: [AFTERNOON_TREND] 5m=CONSOLIDATION (NONE), 15m=CONSOLIDATION, RSI=49.07 \u2014 awaiting A+ trigger",
-    "14:25: Temporary broker API throttle",
-    "14:31: [LATE_SESSION_LOCKED] Fresh intraday entries restricted to 9:30 AM \u2013 2:30 PM IST",
-    "14:35: [LATE_SESSION_LOCKED] Fresh intraday entries restricted to 9:30 AM \u2013 2:30 PM IST",
-    "14:40: [LATE_SESSION_LOCKED] Fresh intraday entries restricted to 9:30 AM \u2013 2:30 PM IST",
-    "14:45: [LATE_SESSION_LOCKED] Fresh intraday entries restricted to 9:30 AM \u2013 2:30 PM IST",
-    "14:50: [LATE_SESSION_LOCKED] Fresh intraday entries restricted to 9:30 AM \u2013 2:30 PM IST",
-    "14:55: [LATE_SESSION_LOCKED] Fresh intraday entries restricted to 9:30 AM \u2013 2:30 PM IST"
-  ]
+  "hourly_no_trade_reasons": []
 }
