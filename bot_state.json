@@ -13,6 +13,7 @@
     "13:15: [MIDDAY_CHOP] 5m=BULLISH_HH_HL (NONE), 15m=BEARISH_LH_LL, RSI=54.96 \u2014 awaiting A+ trigger",
     "13:20: Insufficient historical candle data",
     "13:25: [MIDDAY_CHOP] 5m=BULLISH_HH_HL (NONE), 15m=BEARISH_LH_LL, RSI=51.67 \u2014 awaiting A+ trigger",
-    "13:31: [MIDDAY_CHOP] 5m=BEARISH_LH_LL (NONE), 15m=BEARISH_LH_LL, RSI=49.57 \u2014 awaiting A+ trigger"
+    "13:31: [MIDDAY_CHOP] 5m=BEARISH_LH_LL (NONE), 15m=BEARISH_LH_LL, RSI=49.57 \u2014 awaiting A+ trigger",
+    "13:35: [MIDDAY_CHOP] 5m=BEARISH_LH_LL (NONE), 15m=BEARISH_LH_LL, RSI=52.1 \u2014 awaiting A+ trigger"
   ]
 }
