@@ -4,20 +4,8 @@
   "btst_checked": false,
   "macro_events": [],
   "last_signal_time": null,
-  "last_hourly_report_slot": "13:00",
+  "last_hourly_report_slot": "14:00",
   "off_day_heartbeats": [],
   "trades": [],
-  "hourly_no_trade_reasons": [
-    "13:05: [MIDDAY_CHOP] 5m=BULLISH_HH_HL (NONE), 15m=BEARISH_LH_LL, RSI=54.27 \u2014 awaiting A+ trigger",
-    "13:10: Temporary broker API throttle",
-    "13:15: [MIDDAY_CHOP] 5m=BULLISH_HH_HL (NONE), 15m=BEARISH_LH_LL, RSI=54.96 \u2014 awaiting A+ trigger",
-    "13:20: Insufficient historical candle data",
-    "13:25: [MIDDAY_CHOP] 5m=BULLISH_HH_HL (NONE), 15m=BEARISH_LH_LL, RSI=51.67 \u2014 awaiting A+ trigger",
-    "13:31: [MIDDAY_CHOP] 5m=BEARISH_LH_LL (NONE), 15m=BEARISH_LH_LL, RSI=49.57 \u2014 awaiting A+ trigger",
-    "13:35: [MIDDAY_CHOP] 5m=BEARISH_LH_LL (NONE), 15m=BEARISH_LH_LL, RSI=52.1 \u2014 awaiting A+ trigger",
-    "13:41: [MIDDAY_CHOP] 5m=BEARISH_LH_LL (NONE), 15m=BEARISH_LH_LL, RSI=49.26 \u2014 awaiting A+ trigger",
-    "13:45: [AFTERNOON_TREND] 5m=CONSOLIDATION (NONE), 15m=BEARISH_LH_LL, RSI=51.16 \u2014 awaiting A+ trigger",
-    "13:50: [AFTERNOON_TREND] 5m=CONSOLIDATION (NONE), 15m=BEARISH_LH_LL, RSI=47.59 \u2014 awaiting A+ trigger",
-    "13:55: [AFTERNOON_TREND] 5m=CONSOLIDATION (NONE), 15m=BEARISH_LH_LL, RSI=50.14 \u2014 awaiting A+ trigger"
-  ]
+  "hourly_no_trade_reasons": []
 }
