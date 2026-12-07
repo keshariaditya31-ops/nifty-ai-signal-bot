@@ -4,11 +4,8 @@
   "btst_checked": true,
   "macro_events": [],
   "last_signal_time": null,
-  "last_hourly_report_slot": "15:00",
+  "last_hourly_report_slot": "15:30",
   "off_day_heartbeats": [],
   "trades": [],
-  "hourly_no_trade_reasons": [
-    "15:05: [LATE_SESSION_LOCKED] Fresh intraday entries restricted to 9:30 AM \u2013 2:30 PM IST",
-    "15:10: BTST skipped (BTST Filter: Day Range Pos=97.3%, RSI=74.28, RelVol=3.03x)"
-  ]
+  "hourly_no_trade_reasons": []
 }
