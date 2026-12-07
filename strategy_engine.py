@@ -69,7 +69,55 @@ def get_nearest_nifty_fut_token():
     return None, None
 
 
-def fetch_candles(smart_api, exchange, token, interval, days_back):
+def fetch_yahoo_nifty_candles(interval):
+    """Backup live NIFTY spot candle feed via Yahoo Finance (^NSEI) if Angel One throttles."""
+    yf_map = {
+        "ONE_DAY": ("1d", "15d"),
+        "ONE_HOUR": ("60m", "10d"),
+        "FIFTEEN_MINUTE": ("15m", "7d"),
+        "FIVE_MINUTE": ("5m", "5d"),
+    }
+    if interval not in yf_map:
+        return []
+    yf_int, yf_rng = yf_map[interval]
+    url = f"https://query1.finance.yahoo.com/v8/finance/chart/%5ENSEI?interval={yf_int}&range={yf_rng}"
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        res = payload["chart"]["result"][0]
+        timestamps = res.get("timestamp") or []
+        quote = res["indicators"]["quote"][0]
+        opens = quote.get("open") or []
+        highs = quote.get("high") or []
+        lows = quote.get("low") or []
+        closes = quote.get("close") or []
+        vols = quote.get("volume") or []
+
+        candles = []
+        for i, ts in enumerate(timestamps):
+            if i >= len(closes) or closes[i] is None or opens[i] is None or highs[i] is None or lows[i] is None:
+                continue
+            dt_ist = datetime.fromtimestamp(ts, tz=IST)
+            if interval != "ONE_DAY":
+                hhmm = dt_ist.hour * 100 + dt_ist.minute
+                if hhmm < 915 or hhmm > 1530:
+                    continue
+            candles.append({
+                "ts": dt_ist.strftime("%Y-%m-%dT%H:%M:%S+05:30"),
+                "open": float(opens[i]),
+                "high": float(highs[i]),
+                "low": float(lows[i]),
+                "close": float(closes[i]),
+                "volume": float(vols[i]) if i < len(vols) and vols[i] is not None else 0.0,
+            })
+        return candles
+    except Exception as e:
+        print(f"Yahoo backup feed error ({interval}): {e}")
+        return []
+
+
+def fetch_candles(smart_api, exchange, token, interval, days_back, allow_backup=False):
     now_ist = datetime.now(IST)
     from_dt = (now_ist - timedelta(days=days_back)).strftime("%Y-%m-%d 09:15")
     to_dt = now_ist.strftime("%Y-%m-%d %H:%M")
@@ -81,24 +129,27 @@ def fetch_candles(smart_api, exchange, token, interval, days_back):
         "todate": to_dt,
     }
     resp = {}
-    for attempt in range(6):
-        time.sleep(1.8 + attempt * 0.5)
+    last_err = ""
+    for attempt in range(4):
+        time.sleep(1.5 + attempt * 0.5)
         try:
             resp = smart_api.getCandleData(params)
-            if isinstance(resp, dict) and resp.get("status"):
+            if isinstance(resp, dict) and resp.get("status") and resp.get("data"):
                 break
             msg = str(resp.get("message", "")) if isinstance(resp, dict) else ""
-            if "exceeding access rate" in msg.lower() and attempt < 5:
-                time.sleep(3.5 * (attempt + 1))
+            code = str(resp.get("errorcode", "")) if isinstance(resp, dict) else ""
+            last_err = f"{code}:{msg}".strip(":") or "Empty response"
+            if ("exceeding access rate" in msg.lower() or not resp.get("data")) and attempt < 3:
+                time.sleep(2.5 * (attempt + 1))
                 continue
             break
         except Exception as e:
-            if "exceeding access rate" in str(e).lower() and attempt < 5:
-                time.sleep(3.5 * (attempt + 1))
+            last_err = str(e)
+            if attempt < 3:
+                time.sleep(2.5 * (attempt + 1))
                 continue
-            raise
 
-    raw = resp.get("data") or []
+    raw = (resp.get("data") if isinstance(resp, dict) else None) or []
     candles = []
     for row in raw:
         candles.append({
@@ -109,7 +160,17 @@ def fetch_candles(smart_api, exchange, token, interval, days_back):
             "close": float(row[4]),
             "volume": float(row[5]) if len(row) > 5 else 0.0,
         })
-    return candles
+
+    if len(candles) >= 2:
+        return candles, "ANGEL_ONE", ""
+
+    if allow_backup and exchange == "NSE" and token == NIFTY_SPOT_TOKEN:
+        yf_candles = fetch_yahoo_nifty_candles(interval)
+        if len(yf_candles) >= 2:
+            print(f"[{interval}] Angel One empty ({last_err}) -> Switched to Yahoo Backup Feed ({len(yf_candles)} candles)")
+            return yf_candles, "YAHOO_BACKUP", f"Angel One {interval} empty ({last_err})"
+
+    return candles, "FAILED", f"Angel One {interval} failed ({last_err})"
 
 
 def calc_ema(values, period):
@@ -262,8 +323,9 @@ def _compute_option_levels(oc_data, spot_sl_pts, spot_t1_pts, spot_t2_pts):
 def evaluate_nifty_setup(smart_api, mode="INTRADAY"):
     """
     V4.8 Chart-Insight Champion Engine (+390.0 pts / 68.0% 1-Month Backtest):
+    - Dual-Feed Reliability: Angel One Primary + Yahoo Finance (^NSEI) Automatic Backup
     - Pre-10:00 AM Direct Breakout & Bullish CHoCH Trap Filter (Retests allowed 9:30+)
-    - Confirmed VWAP + 5m EMA-21 Reclaim Reversals (after oversold/overbought exhaustion)
+    - Confirmed VWAP + 5m EMA-21 Reclaim Reversals
     - 15m-Aligned CHoCH/BOS & Key Level Breakouts
     - Breakout/Breakdown Retests & 15m/5m Trend Momentum Scalps
     - Morning Range (<70 pts after 10:15 AM) Chop Filter + Pullback Entry Zone
@@ -273,17 +335,27 @@ def evaluate_nifty_setup(smart_api, mode="INTRADAY"):
     session_window = get_session_window(now_ist)
     hhmm_int = now_ist.hour * 100 + now_ist.minute
 
-    daily_c = fetch_candles(smart_api, "NSE", NIFTY_SPOT_TOKEN, "ONE_DAY", 10)
-    hour_c = fetch_candles(smart_api, "NSE", NIFTY_SPOT_TOKEN, "ONE_HOUR", 7)
-    m15_c = fetch_candles(smart_api, "NSE", NIFTY_SPOT_TOKEN, "FIFTEEN_MINUTE", 4)
-    m5_c = fetch_candles(smart_api, "NSE", NIFTY_SPOT_TOKEN, "FIVE_MINUTE", 2)
+    daily_c, src_1d, err_1d = fetch_candles(smart_api, "NSE", NIFTY_SPOT_TOKEN, "ONE_DAY", 10, allow_backup=True)
+    hour_c, src_1h, err_1h = fetch_candles(smart_api, "NSE", NIFTY_SPOT_TOKEN, "ONE_HOUR", 7, allow_backup=True)
+    m15_c, src_15m, err_15m = fetch_candles(smart_api, "NSE", NIFTY_SPOT_TOKEN, "FIFTEEN_MINUTE", 4, allow_backup=True)
+    m5_c, src_5m, err_5m = fetch_candles(smart_api, "NSE", NIFTY_SPOT_TOKEN, "FIVE_MINUTE", 2, allow_backup=True)
+
+    sources_used = {src_1d, src_1h, src_15m, src_5m}
+    data_source = "YAHOO_BACKUP" if "YAHOO_BACKUP" in sources_used else ("FAILED" if "FAILED" in sources_used else "ANGEL_ONE")
+    api_warnings = [w for w in [err_1d, err_1h, err_15m, err_5m] if w]
+    api_warning_str = " | ".join(api_warnings[:2]) if api_warnings else ""
 
     m5_closed = m5_c[:-1] if len(m5_c) > 2 else m5_c
     m15_closed = m15_c[:-1] if len(m15_c) > 2 else m15_c
     m1h_closed = hour_c[:-1] if len(hour_c) > 2 else hour_c
 
     if len(m5_closed) < 25 or len(daily_c) < 2:
-        return {"status": "NO_TRADE", "reason": "Insufficient historical candle data"}
+        return {
+            "status": "NO_TRADE",
+            "data_source": "FAILED",
+            "api_warning": api_warning_str or "Both Angel One and Backup feeds returned insufficient candles",
+            "reason": f"Insufficient historical candle data ({api_warning_str})",
+        }
 
     prev_day = daily_c[-2] if daily_c[-1]["ts"].startswith(today_prefix) else daily_c[-1]
     pdh = round(prev_day["high"], 2)
@@ -301,13 +373,15 @@ def evaluate_nifty_setup(smart_api, mode="INTRADAY"):
             "pdh": pdh,
             "pdl": pdl,
             "pdc": pdc,
+            "data_source": data_source,
+            "api_warning": api_warning_str,
             "reason": f"[{session_window}] Fresh intraday entries restricted to 9:30 AM – 2:30 PM IST",
         }
 
     fut_token, fut_sym = get_nearest_nifty_fut_token()
     vwap, rel_vol, fut_close = None, 1.0, None
     if fut_token:
-        fut_5m = fetch_candles(smart_api, "NFO", fut_token, "FIVE_MINUTE", 2)
+        fut_5m, _, _ = fetch_candles(smart_api, "NFO", fut_token, "FIVE_MINUTE", 2, allow_backup=False)
         fut_closed = fut_5m[:-1] if len(fut_5m) > 2 else fut_5m
         vwap, rel_vol, fut_close = calc_intraday_vwap(fut_closed, today_prefix)
 
@@ -392,6 +466,8 @@ def evaluate_nifty_setup(smart_api, mode="INTRADAY"):
                 "pdh": pdh,
                 "pdl": pdl,
                 "pdc": pdc,
+                "data_source": data_source,
+                "api_warning": api_warning_str,
                 "reason": f"BTST Filter: Day Range Pos={close_pos_pct}%, RSI={rsi_5m}, RelVol={rel_vol}x",
             }
 
@@ -401,7 +477,7 @@ def evaluate_nifty_setup(smart_api, mode="INTRADAY"):
         bull_15m_ok = (ema9_15m > ema21_15m and struct_15m == "BULLISH_HH_HL")
         bear_15m_ok = (ema9_15m < ema21_15m and struct_15m == "BEARISH_LH_LL")
 
-        # 1. VWAP + 5m EMA-21 Reclaim Reversal (Confirmed Support Bounce / Resistance Rejection)
+        # 1. VWAP + 5m EMA-21 Reclaim Reversal
         recent_low = round(min(c["low"] for c in m5_closed[-12:]), 2)
         recent_high = round(max(c["high"] for c in m5_closed[-12:]), 2)
         min_recent_rsi = min(calc_rsi(closes_5m[: len(closes_5m) - k], 14) for k in range(1, 7))
@@ -483,6 +559,8 @@ def evaluate_nifty_setup(smart_api, mode="INTRADAY"):
                 "pdh": pdh,
                 "pdl": pdl,
                 "pdc": pdc,
+                "data_source": data_source,
+                "api_warning": api_warning_str,
                 "reason": f"[{session_window}{chop_note}] 5m={struct_5m} ({struct_event_5m}), 15m={struct_15m}, RSI={rsi_5m} — awaiting A+ trigger",
             }
 
@@ -504,6 +582,8 @@ def evaluate_nifty_setup(smart_api, mode="INTRADAY"):
             "pdh": pdh,
             "pdl": pdl,
             "pdc": pdc,
+            "data_source": data_source,
+            "api_warning": api_warning_str,
             "reason": f"Option Guard Rejected ({oc_data.get('strike_label', '')}): {g_warn}",
         }
 
@@ -593,6 +673,8 @@ def evaluate_nifty_setup(smart_api, mode="INTRADAY"):
             "pdh": pdh,
             "pdl": pdl,
             "pdc": pdc,
+            "data_source": data_source,
+            "api_warning": api_warning_str,
             "reason": f"[{session_window}] {pattern} ({side}) scored {score}/100 (needs >={min_req_score})",
         }
 
@@ -626,6 +708,8 @@ def evaluate_nifty_setup(smart_api, mode="INTRADAY"):
         "nearest_res": nearest_res,
         "room_points": room,
         "close_pos_pct": close_pos_pct,
+        "data_source": data_source,
+        "api_warning": api_warning_str,
         "option_chain": oc_data if oc_data.get("available") else None,
         "option_levels": opt_levels,
         "indicators": {
