@@ -7,5 +7,7 @@
   "last_hourly_report_slot": "14:00",
   "off_day_heartbeats": [],
   "trades": [],
-  "hourly_no_trade_reasons": []
+  "hourly_no_trade_reasons": [
+    "14:05: [AFTERNOON_TREND] 5m=BEARISH_LH_LL (NONE), 15m=CONSOLIDATION, RSI=48.78 \u2014 awaiting A+ trigger"
+  ]
 }
