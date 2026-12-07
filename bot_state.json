@@ -7,5 +7,7 @@
   "last_hourly_report_slot": "13:00",
   "off_day_heartbeats": [],
   "trades": [],
-  "hourly_no_trade_reasons": []
+  "hourly_no_trade_reasons": [
+    "13:05: [MIDDAY_CHOP] 5m=BULLISH_HH_HL (NONE), 15m=BEARISH_LH_LL, RSI=54.27 \u2014 awaiting A+ trigger"
+  ]
 }
