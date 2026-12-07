@@ -4,18 +4,8 @@
   "btst_checked": false,
   "macro_events": [],
   "last_signal_time": null,
-  "last_hourly_report_slot": null,
+  "last_hourly_report_slot": "10:00",
   "off_day_heartbeats": [],
   "trades": [],
-  "hourly_no_trade_reasons": [
-    "09:15: Insufficient historical candle data",
-    "09:20: Insufficient historical candle data",
-    "09:25: Insufficient historical candle data",
-    "09:31: Insufficient historical candle data",
-    "09:35: Insufficient historical candle data",
-    "09:40: Insufficient historical candle data",
-    "09:45: Temporary broker API throttle",
-    "09:50: Insufficient historical candle data",
-    "09:55: Insufficient historical candle data"
-  ]
+  "hourly_no_trade_reasons": []
 }
