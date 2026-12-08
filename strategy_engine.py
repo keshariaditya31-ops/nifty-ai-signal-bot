@@ -464,12 +464,6 @@ def evaluate_nifty_setup(smart_api, mode="INTRADAY"):
         ):
             candidate = ("PE", "Institutional Closing Breakdown BTST", sup_level, res_level, True)
 
-        if candidate and mode == "INTRADAY":
-        if candidate[0] == "CE" and exhausted_up and candidate[1] != "VWAP/EMA21 Reclaim":
-            return {"status": "NO_TRADE", "reason": f"Anti-Exhaustion Guard: NIFTY already up +{round(spot - day_low_so_far, 1)} pts from day low"}
-        if candidate[0] == "PE" and exhausted_dn and candidate[1] != "VWAP/EMA21 Reclaim":
-            return {"status": "NO_TRADE", "reason": f"Anti-Exhaustion Guard: NIFTY already down -{round(day_high_so_far - spot, 1)} pts from day high"}
-
     if not candidate:
             return {
                 "status": "NO_TRADE",
@@ -567,6 +561,12 @@ def evaluate_nifty_setup(smart_api, mode="INTRADAY"):
                 and body <= atr_5m * 2.2
             ):
                 candidate = ("PE", "Momentum Scalp (15m/5m)", sup_level, res_level, False)
+
+        if candidate:
+            if candidate[0] == "CE" and exhausted_up and candidate[1] != "VWAP/EMA21 Reclaim":
+                return {"status": "NO_TRADE", "spot": spot, "pdh": pdh, "pdl": pdl, "pdc": pdc, "data_source": data_source, "api_warning": api_warning_str, "reason": f"Anti-Exhaustion Guard: NIFTY already up +{round(spot - day_low_so_far, 1)} pts from day low"}
+            if candidate[0] == "PE" and exhausted_dn and candidate[1] != "VWAP/EMA21 Reclaim":
+                return {"status": "NO_TRADE", "spot": spot, "pdh": pdh, "pdl": pdl, "pdc": pdc, "data_source": data_source, "api_warning": api_warning_str, "reason": f"Anti-Exhaustion Guard: NIFTY already down -{round(day_high_so_far - spot, 1)} pts from day high"}
 
         if not candidate:
             chop_note = f" | Chop Morning ({morning_range} pts < 70)" if is_chop_morning else ""
