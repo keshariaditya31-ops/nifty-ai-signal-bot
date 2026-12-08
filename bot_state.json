@@ -15,9 +15,10 @@
     "13:25: [MIDDAY_CHOP] 5m=CONSOLIDATION (NONE), 15m=BULLISH_HH_HL, RSI=46.39 \u2014 awaiting A+ trigger",
     "13:31: [MIDDAY_CHOP] 5m=CONSOLIDATION (NONE), 15m=BULLISH_HH_HL, RSI=44.93 \u2014 awaiting A+ trigger",
     "13:35: [MIDDAY_CHOP] 5m=CONSOLIDATION (NONE), 15m=BULLISH_HH_HL, RSI=42.58 \u2014 awaiting A+ trigger",
-    "13:40: [MIDDAY_CHOP] 5m=CONSOLIDATION (NONE), 15m=BULLISH_HH_HL, RSI=41.89 \u2014 awaiting A+ trigger"
+    "13:40: [MIDDAY_CHOP] 5m=CONSOLIDATION (NONE), 15m=BULLISH_HH_HL, RSI=41.89 \u2014 awaiting A+ trigger",
+    "13:45: [AFTERNOON_TREND] 5m=CONSOLIDATION (NONE), 15m=CONSOLIDATION, RSI=46.49 \u2014 awaiting A+ trigger"
   ],
-  "api_health_state": "BACKUP_ACTIVE",
-  "last_api_issue": "Angel One ONE_HOUR empty (Couldn't parse the JSON response received from the server: b'Access denied because of exceeding access rate')",
+  "api_health_state": "OK",
+  "last_api_issue": "",
   "notified_blockers": []
 }
