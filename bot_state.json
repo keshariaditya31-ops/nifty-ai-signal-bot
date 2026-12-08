@@ -7,8 +7,10 @@
   "last_hourly_report_slot": "13:00",
   "off_day_heartbeats": [],
   "trades": [],
-  "hourly_no_trade_reasons": [],
-  "api_health_state": "OK",
-  "last_api_issue": "",
+  "hourly_no_trade_reasons": [
+    "13:05: [MIDDAY_CHOP] 5m=BEARISH_LH_LL (NONE), 15m=BULLISH_HH_HL, RSI=43.36 \u2014 awaiting A+ trigger"
+  ],
+  "api_health_state": "BACKUP_ACTIVE",
+  "last_api_issue": "Angel One ONE_HOUR empty (Couldn't parse the JSON response received from the server: b'Access denied because of exceeding access rate') | Angel One FIVE_MINUTE empty (Couldn't parse the JSON response received from the server: b'Access denied because of exceeding access rate')",
   "notified_blockers": []
 }
