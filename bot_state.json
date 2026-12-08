@@ -13,9 +13,10 @@
     "11:15: [MORNING_TREND] 5m=BULLISH_HH_HL (NONE), 15m=CONSOLIDATION, RSI=72.78 \u2014 awaiting A+ trigger",
     "11:20: [MORNING_TREND] 5m=BULLISH_HH_HL (NONE), 15m=CONSOLIDATION, RSI=74.43 \u2014 awaiting A+ trigger",
     "11:25: [MORNING_TREND] 5m=BULLISH_HH_HL (NONE), 15m=CONSOLIDATION, RSI=75.11 \u2014 awaiting A+ trigger",
-    "11:31: [MORNING_TREND] 5m=BULLISH_HH_HL (NONE), 15m=CONSOLIDATION, RSI=77.44 \u2014 awaiting A+ trigger"
+    "11:31: [MORNING_TREND] 5m=BULLISH_HH_HL (NONE), 15m=CONSOLIDATION, RSI=77.44 \u2014 awaiting A+ trigger",
+    "11:35: [MORNING_TREND] 5m=BULLISH_HH_HL (NONE), 15m=CONSOLIDATION, RSI=77.44 \u2014 awaiting A+ trigger"
   ],
-  "api_health_state": "OK",
-  "last_api_issue": "",
+  "api_health_state": "BACKUP_ACTIVE",
+  "last_api_issue": "Angel One ONE_DAY empty (Couldn't parse the JSON response received from the server: b'Access denied because of exceeding access rate')",
   "notified_blockers": []
 }
