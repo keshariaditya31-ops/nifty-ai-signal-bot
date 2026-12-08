@@ -9,9 +9,10 @@
   "trades": [],
   "hourly_no_trade_reasons": [
     "15:05: [LATE_SESSION_LOCKED] Fresh intraday entries restricted to 9:30 AM \u2013 2:30 PM IST",
-    "15:10: BTST skipped (BTST Filter: Day Range Pos=21.9%, RSI=33.76, RelVol=1.55x)"
+    "15:10: BTST skipped (BTST Filter: Day Range Pos=21.9%, RSI=33.76, RelVol=1.55x)",
+    "15:15: BTST Filter: Day Range Pos=24.1%, RSI=36.25, RelVol=1.02x"
   ],
-  "api_health_state": "OK",
-  "last_api_issue": "",
+  "api_health_state": "BACKUP_ACTIVE",
+  "last_api_issue": "Angel One ONE_DAY empty (Couldn't parse the JSON response received from the server: b'Access denied because of exceeding access rate')",
   "notified_blockers": []
 }
