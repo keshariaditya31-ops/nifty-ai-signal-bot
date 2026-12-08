@@ -11,7 +11,8 @@
     "09:15: [OPENING_VOLATILITY] Fresh intraday entries restricted to 9:30 AM \u2013 2:30 PM IST",
     "09:20: [OPENING_VOLATILITY] Fresh intraday entries restricted to 9:30 AM \u2013 2:30 PM IST",
     "09:25: [OPENING_VOLATILITY] Fresh intraday entries restricted to 9:30 AM \u2013 2:30 PM IST",
-    "09:31: [MORNING_TREND] 5m=BULLISH_HH_HL (NONE), 15m=BEARISH_LH_LL, RSI=84.87 \u2014 awaiting A+ trigger"
+    "09:31: [MORNING_TREND] 5m=BULLISH_HH_HL (NONE), 15m=BEARISH_LH_LL, RSI=84.87 \u2014 awaiting A+ trigger",
+    "09:35: [MORNING_TREND] 5m=BULLISH_HH_HL (NONE), 15m=BEARISH_LH_LL, RSI=86.61 \u2014 awaiting A+ trigger"
   ],
   "api_health_state": "BACKUP_ACTIVE",
   "last_api_issue": "Angel One FIFTEEN_MINUTE empty (Couldn't parse the JSON response received from the server: b'Access denied because of exceeding access rate')",
