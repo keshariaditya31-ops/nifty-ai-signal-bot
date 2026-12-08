@@ -7,7 +7,9 @@
   "last_hourly_report_slot": "10:00",
   "off_day_heartbeats": [],
   "trades": [],
-  "hourly_no_trade_reasons": [],
+  "hourly_no_trade_reasons": [
+    "10:05: [MORNING_TREND] 5m=BULLISH_HH_HL (NONE), 15m=BEARISH_LH_LL, RSI=81.23 \u2014 awaiting A+ trigger"
+  ],
   "api_health_state": "OK",
   "last_api_issue": "",
   "notified_blockers": []
