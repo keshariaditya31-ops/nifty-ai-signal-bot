@@ -10,7 +10,8 @@
   "hourly_no_trade_reasons": [
     "10:05: [MORNING_TREND] 5m=BULLISH_HH_HL (NONE), 15m=BEARISH_LH_LL, RSI=81.23 \u2014 awaiting A+ trigger",
     "10:10: [MORNING_TREND] 5m=BULLISH_HH_HL (NONE), 15m=BEARISH_LH_LL, RSI=82.92 \u2014 awaiting A+ trigger",
-    "10:15: [MORNING_TREND] 5m=BULLISH_HH_HL (NONE), 15m=BEARISH_LH_LL, RSI=84.41 \u2014 awaiting A+ trigger"
+    "10:15: [MORNING_TREND] 5m=BULLISH_HH_HL (NONE), 15m=BEARISH_LH_LL, RSI=84.41 \u2014 awaiting A+ trigger",
+    "10:20: [MORNING_TREND] 5m=BULLISH_HH_HL (NONE), 15m=BEARISH_LH_LL, RSI=87.63 \u2014 awaiting A+ trigger"
   ],
   "api_health_state": "BACKUP_ACTIVE",
   "last_api_issue": "Angel One ONE_HOUR empty (Couldn't parse the JSON response received from the server: b'Access denied because of exceeding access rate')",
