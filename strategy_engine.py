@@ -464,7 +464,13 @@ def evaluate_nifty_setup(smart_api, mode="INTRADAY"):
         ):
             candidate = ("PE", "Institutional Closing Breakdown BTST", sup_level, res_level, True)
 
-        if not candidate:
+        if candidate and mode == "INTRADAY":
+        if candidate[0] == "CE" and exhausted_up and candidate[1] != "VWAP/EMA21 Reclaim":
+            return {"status": "NO_TRADE", "reason": f"Anti-Exhaustion Guard: NIFTY already up +{round(spot - day_low_so_far, 1)} pts from day low"}
+        if candidate[0] == "PE" and exhausted_dn and candidate[1] != "VWAP/EMA21 Reclaim":
+            return {"status": "NO_TRADE", "reason": f"Anti-Exhaustion Guard: NIFTY already down -{round(day_high_so_far - spot, 1)} pts from day high"}
+
+    if not candidate:
             return {
                 "status": "NO_TRADE",
                 "spot": spot,
@@ -479,6 +485,12 @@ def evaluate_nifty_setup(smart_api, mode="INTRADAY"):
     # ================= MODE B: V4.8 CHART-INSIGHT CHAMPION INTRADAY ENGINE =================
     else:
         after_10am = (hhmm_int >= 1000)
+        today_prefix = last_5m["ts"][:10]
+        today_candles = [c for c in candles_5m if c["ts"].startswith(today_prefix)]
+        day_low_so_far = min((c["low"] for c in today_candles), default=spot)
+        day_high_so_far = max((c["high"] for c in today_candles), default=spot)
+        exhausted_up = (spot - day_low_so_far) >= 170.0
+        exhausted_dn = (day_high_so_far - spot) >= 170.0
         bull_15m_ok = (ema9_15m > ema21_15m and struct_15m == "BULLISH_HH_HL")
         bear_15m_ok = (ema9_15m < ema21_15m and struct_15m == "BEARISH_LH_LL")
 
