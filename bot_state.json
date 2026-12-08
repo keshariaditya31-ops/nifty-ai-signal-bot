@@ -16,9 +16,10 @@
     "14:31: [LATE_SESSION_LOCKED] Fresh intraday entries restricted to 9:30 AM \u2013 2:30 PM IST",
     "14:35: [LATE_SESSION_LOCKED] Fresh intraday entries restricted to 9:30 AM \u2013 2:30 PM IST",
     "14:40: [LATE_SESSION_LOCKED] Fresh intraday entries restricted to 9:30 AM \u2013 2:30 PM IST",
-    "14:45: [LATE_SESSION_LOCKED] Fresh intraday entries restricted to 9:30 AM \u2013 2:30 PM IST"
+    "14:45: [LATE_SESSION_LOCKED] Fresh intraday entries restricted to 9:30 AM \u2013 2:30 PM IST",
+    "14:50: [LATE_SESSION_LOCKED] Fresh intraday entries restricted to 9:30 AM \u2013 2:30 PM IST"
   ],
-  "api_health_state": "BACKUP_ACTIVE",
-  "last_api_issue": "Angel One FIFTEEN_MINUTE empty (Couldn't parse the JSON response received from the server: b'Access denied because of exceeding access rate')",
+  "api_health_state": "OK",
+  "last_api_issue": "",
   "notified_blockers": []
 }
