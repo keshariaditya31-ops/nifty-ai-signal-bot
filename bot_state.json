@@ -15,7 +15,8 @@
     "09:35: [MORNING_TREND] 5m=BULLISH_HH_HL (NONE), 15m=BEARISH_LH_LL, RSI=86.61 \u2014 awaiting A+ trigger",
     "09:40: [MORNING_TREND] 5m=BULLISH_HH_HL (NONE), 15m=BEARISH_LH_LL, RSI=84.6 \u2014 awaiting A+ trigger",
     "09:45: [MORNING_TREND] 5m=BULLISH_HH_HL (NONE), 15m=BEARISH_LH_LL, RSI=87.1 \u2014 awaiting A+ trigger",
-    "09:50: [MORNING_TREND] 5m=BULLISH_HH_HL (NONE), 15m=BEARISH_LH_LL, RSI=87.63 \u2014 awaiting A+ trigger"
+    "09:50: [MORNING_TREND] 5m=BULLISH_HH_HL (NONE), 15m=BEARISH_LH_LL, RSI=87.63 \u2014 awaiting A+ trigger",
+    "09:55: [MORNING_TREND] 5m=BULLISH_HH_HL (NONE), 15m=BEARISH_LH_LL, RSI=80.34 \u2014 awaiting A+ trigger"
   ],
   "api_health_state": "OK",
   "last_api_issue": "",
