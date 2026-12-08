@@ -118,6 +118,11 @@ def fetch_yahoo_nifty_candles(interval):
 
 
 def fetch_candles(smart_api, exchange, token, interval, days_back, allow_backup=False):
+    if allow_backup and exchange == "NSE" and token == NIFTY_SPOT_TOKEN:
+        yf_candles = fetch_yahoo_nifty_candles(interval)
+        if len(yf_candles) >= 2:
+            return yf_candles, "YAHOO_PRIMARY", ""
+
     now_ist = datetime.now(IST)
     from_dt = (now_ist - timedelta(days=days_back)).strftime("%Y-%m-%d 09:15")
     to_dt = now_ist.strftime("%Y-%m-%d %H:%M")
