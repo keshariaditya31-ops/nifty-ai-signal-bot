@@ -10,7 +10,8 @@
   "hourly_no_trade_reasons": [
     "11:05: BTST Filter: Day Range Pos=13.7%, RSI=39.36, RelVol=1.23x",
     "11:10: BTST Filter: Day Range Pos=9.4%, RSI=37.93, RelVol=0.46x",
-    "11:15: BTST Filter: Day Range Pos=9.8%, RSI=38.12, RelVol=0.98x"
+    "11:15: BTST Filter: Day Range Pos=9.8%, RSI=38.12, RelVol=0.98x",
+    "11:20: BTST Filter: Day Range Pos=24.6%, RSI=45.91, RelVol=0.88x"
   ],
   "api_health_state": "OK",
   "last_api_issue": "",
