@@ -446,7 +446,7 @@ def evaluate_nifty_setup(smart_api, mode="INTRADAY"):
     # ================= V4.8 CHART-INSIGHT CHAMPION INTRADAY ENGINE =================
     after_10am = (hhmm_int >= 1000)
     today_prefix = last_5m["ts"][:10]
-    today_candles = [c for c in candles_5m if c["ts"].startswith(today_prefix)]
+    today_candles = [c for c in m5_closed if c["ts"].startswith(today_prefix)]
     day_low_so_far = min((c["low"] for c in today_candles), default=spot)
     day_high_so_far = max((c["high"] for c in today_candles), default=spot)
     exhausted_up = (spot - day_low_so_far) >= 170.0
