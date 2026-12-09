@@ -12,7 +12,8 @@
     "13:10: BTST Filter: Day Range Pos=19.7%, RSI=42.87, RelVol=0.63x",
     "13:15: BTST Filter: Day Range Pos=7.7%, RSI=37.57, RelVol=0.95x",
     "13:20: BTST Filter: Day Range Pos=5.6%, RSI=35.03, RelVol=1.5x",
-    "13:25: BTST Filter: Day Range Pos=15.3%, RSI=41.71, RelVol=1.54x"
+    "13:25: BTST Filter: Day Range Pos=15.3%, RSI=41.71, RelVol=1.54x",
+    "13:31: BTST Filter: Day Range Pos=3.2%, RSI=35.11, RelVol=1.0x"
   ],
   "api_health_state": "OK",
   "last_api_issue": "",
