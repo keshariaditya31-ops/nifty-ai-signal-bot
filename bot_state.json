@@ -1,21 +1,13 @@
 {
-  "date": "2026-12-08",
+  "date": "2026-12-09",
   "morning_alert_sent": true,
-  "btst_checked": true,
+  "btst_checked": false,
   "macro_events": [],
   "last_signal_time": null,
-  "last_hourly_report_slot": "15:00",
+  "last_hourly_report_slot": null,
   "off_day_heartbeats": [],
   "trades": [],
-  "hourly_no_trade_reasons": [
-    "15:05: [LATE_SESSION_LOCKED] Fresh intraday entries restricted to 9:30 AM \u2013 2:30 PM IST",
-    "15:10: BTST skipped (BTST Filter: Day Range Pos=21.9%, RSI=33.76, RelVol=1.55x)",
-    "15:15: BTST Filter: Day Range Pos=24.1%, RSI=36.25, RelVol=1.02x",
-    "15:20: BTST Filter: Day Range Pos=21.0%, RSI=34.26, RelVol=1.23x",
-    "15:25: BTST Filter: Day Range Pos=19.1%, RSI=33.1, RelVol=0.96x",
-    "15:31: [LATE_SESSION_LOCKED] Fresh intraday entries restricted to 9:30 AM \u2013 2:30 PM IST",
-    "15:35: [LATE_SESSION_LOCKED] Fresh intraday entries restricted to 9:30 AM \u2013 2:30 PM IST"
-  ],
+  "hourly_no_trade_reasons": [],
   "api_health_state": "OK",
   "last_api_issue": "",
   "notified_blockers": []
