@@ -443,143 +443,109 @@ def evaluate_nifty_setup(smart_api, mode="INTRADAY"):
     res_level = min([l for l in key_up_levels if l >= prev_5m["close"] - 2], default=swing_high)
     sup_level = max([l for l in key_dn_levels if l <= prev_5m["close"] + 2], default=swing_low)
 
-    # ================= MODE A: INSTITUTIONAL BTST SCANNER (3:10 - 3:25 PM) =================
-    if mode == "BTST":
+    # ================= V4.8 CHART-INSIGHT CHAMPION INTRADAY ENGINE =================
+    after_10am = (hhmm_int >= 1000)
+    today_prefix = last_5m["ts"][:10]
+    today_candles = [c for c in candles_5m if c["ts"].startswith(today_prefix)]
+    day_low_so_far = min((c["low"] for c in today_candles), default=spot)
+    day_high_so_far = max((c["high"] for c in today_candles), default=spot)
+    exhausted_up = (spot - day_low_so_far) >= 170.0
+    exhausted_dn = (day_high_so_far - spot) >= 170.0
+    bull_15m_ok = (ema9_15m > ema21_15m and struct_15m == "BULLISH_HH_HL")
+    bear_15m_ok = (ema9_15m < ema21_15m and struct_15m == "BEARISH_LH_LL")
+
+    # 1. VWAP + 5m EMA-21 Reclaim Reversal
+    recent_low = round(min(c["low"] for c in m5_closed[-12:]), 2)
+    recent_high = round(max(c["high"] for c in m5_closed[-12:]), 2)
+    min_recent_rsi = min(calc_rsi(closes_5m[: len(closes_5m) - k], 14) for k in range(1, 7))
+    max_recent_rsi = max(calc_rsi(closes_5m[: len(closes_5m) - k], 14) for k in range(1, 7))
+
+    if (
+        after_10am
+        and is_green
+        and close_in_candle_pct >= 70.0
+        and last_5m["close"] > ema21_5m
+        and prev_5m["close"] <= ema21_5m
+        and min_recent_rsi <= 35.0
+        and 45.0 <= rsi_5m <= 65.0
+        and (vwap is None or fut_close is None or fut_close >= vwap)
+    ):
+        candidate = ("CE", "VWAP/EMA21 Reclaim", recent_low, res_level, True)
+    elif (
+        after_10am
+        and is_red
+        and close_in_candle_pct <= 30.0
+        and last_5m["close"] < ema21_5m
+        and prev_5m["close"] >= ema21_5m
+        and max_recent_rsi >= 65.0
+        and 35.0 <= rsi_5m <= 55.0
+        and (vwap is None or fut_close is None or fut_close <= vwap)
+    ):
+        candidate = ("PE", "VWAP/EMA21 Reclaim", sup_level, recent_high, True)
+
+    # 2. 15m-Aligned Structural BOS / CHoCH (Bullish CHoCH blocked before 10:00 AM)
+    if not candidate and not is_chop_morning:
+        if after_10am and bull_15m_ok and struct_event_5m in ("CHoCH_BULLISH", "BOS_BULLISH") and is_green and close_in_candle_pct >= 65.0 and body <= atr_5m * 3.0:
+            lbl = "CHoCH Bullish Reversal" if "CHoCH" in struct_event_5m else "BOS Bullish Breakout"
+            candidate = ("CE", lbl, swing_low, res_level, True)
+        elif bear_15m_ok and struct_event_5m in ("CHoCH_BEARISH", "BOS_BEARISH") and is_red and close_in_candle_pct <= 35.0 and body <= atr_5m * 3.0:
+            lbl = "CHoCH Bearish Reversal" if "CHoCH" in struct_event_5m else "BOS Bearish Breakdown"
+            candidate = ("PE", lbl, sup_level, swing_high, True)
+
+    # 3. Breakout / Breakdown Retests (9:30+) & Direct Key Level Breakouts (10:00 AM+)
+    if not candidate and not is_chop_morning:
+        if is_green and prev_5m["close"] > res_level and last_5m["low"] <= res_level + retest_buf and last_5m["close"] > res_level:
+            candidate = ("CE", "Breakout Retest", sup_level, res_level, True)
+        elif is_red and prev_5m["close"] < sup_level and last_5m["high"] >= sup_level - retest_buf and last_5m["close"] < sup_level:
+            candidate = ("PE", "Breakdown Retest", sup_level, res_level, True)
+        elif after_10am and bull_15m_ok and is_green and last_5m["close"] > res_level and prev_5m["close"] <= res_level and close_in_candle_pct >= 65.0 and body <= atr_5m * 3.0:
+            candidate = ("CE", "Key Level Breakout", sup_level, res_level, True)
+        elif after_10am and bear_15m_ok and is_red and last_5m["close"] < sup_level and prev_5m["close"] >= sup_level and close_in_candle_pct <= 35.0 and body <= atr_5m * 3.0:
+            candidate = ("PE", "Key Level Breakdown", sup_level, res_level, True)
+
+    # 4. 15m/5m Trend Momentum Scalp
+    if not candidate and not is_chop_morning:
         if (
-            80.0 <= close_pos_pct <= 93.0
-            and ema9_15m > ema21_15m
-            and spot > ema21_5m
-            and 55 <= rsi_5m <= 64
-            and rel_vol >= 1.25
-            and (vwap is None or fut_close is None or fut_close >= vwap)
+            ema9_15m > ema21_15m
+            and ema9_5m > ema21_5m
+            and is_green
+            and close_in_candle_pct >= 68.0
+            and rel_vol >= 1.10
+            and last_5m["low"] <= ema9_5m + retest_buf
+            and 53 <= rsi_5m <= 69
+            and body <= atr_5m * 2.2
         ):
-            candidate = ("CE", "Institutional Closing Strength BTST", sup_level, res_level, True)
+            candidate = ("CE", "Momentum Scalp (15m/5m)", sup_level, res_level, False)
         elif (
-            7.0 <= close_pos_pct <= 20.0
-            and ema9_15m < ema21_15m
-            and spot < ema21_5m
-            and 36 <= rsi_5m <= 45
-            and rel_vol >= 1.25
-            and (vwap is None or fut_close is None or fut_close <= vwap)
+            ema9_15m < ema21_15m
+            and ema9_5m < ema21_5m
+            and is_red
+            and close_in_candle_pct <= 32.0
+            and rel_vol >= 1.10
+            and last_5m["high"] >= ema9_5m - retest_buf
+            and 31 <= rsi_5m <= 47
+            and body <= atr_5m * 2.2
         ):
-            candidate = ("PE", "Institutional Closing Breakdown BTST", sup_level, res_level, True)
+            candidate = ("PE", "Momentum Scalp (15m/5m)", sup_level, res_level, False)
+
+    if candidate:
+        if candidate[0] == "CE" and exhausted_up and candidate[1] != "VWAP/EMA21 Reclaim":
+            return {"status": "NO_TRADE", "spot": spot, "pdh": pdh, "pdl": pdl, "pdc": pdc, "data_source": data_source, "api_warning": api_warning_str, "reason": f"Anti-Exhaustion Guard: NIFTY already up +{round(spot - day_low_so_far, 1)} pts from day low"}
+        if candidate[0] == "PE" and exhausted_dn and candidate[1] != "VWAP/EMA21 Reclaim":
+            return {"status": "NO_TRADE", "spot": spot, "pdh": pdh, "pdl": pdl, "pdc": pdc, "data_source": data_source, "api_warning": api_warning_str, "reason": f"Anti-Exhaustion Guard: NIFTY already down -{round(day_high_so_far - spot, 1)} pts from day high"}
 
     if not candidate:
-            return {
-                "status": "NO_TRADE",
-                "spot": spot,
-                "pdh": pdh,
-                "pdl": pdl,
-                "pdc": pdc,
-                "data_source": data_source,
-                "api_warning": api_warning_str,
-                "reason": f"BTST Filter: Day Range Pos={close_pos_pct}%, RSI={rsi_5m}, RelVol={rel_vol}x",
-            }
-
-    # ================= MODE B: V4.8 CHART-INSIGHT CHAMPION INTRADAY ENGINE =================
-    else:
-        after_10am = (hhmm_int >= 1000)
-        today_prefix = last_5m["ts"][:10]
-        today_candles = [c for c in candles_5m if c["ts"].startswith(today_prefix)]
-        day_low_so_far = min((c["low"] for c in today_candles), default=spot)
-        day_high_so_far = max((c["high"] for c in today_candles), default=spot)
-        exhausted_up = (spot - day_low_so_far) >= 170.0
-        exhausted_dn = (day_high_so_far - spot) >= 170.0
-        bull_15m_ok = (ema9_15m > ema21_15m and struct_15m == "BULLISH_HH_HL")
-        bear_15m_ok = (ema9_15m < ema21_15m and struct_15m == "BEARISH_LH_LL")
-
-        # 1. VWAP + 5m EMA-21 Reclaim Reversal
-        recent_low = round(min(c["low"] for c in m5_closed[-12:]), 2)
-        recent_high = round(max(c["high"] for c in m5_closed[-12:]), 2)
-        min_recent_rsi = min(calc_rsi(closes_5m[: len(closes_5m) - k], 14) for k in range(1, 7))
-        max_recent_rsi = max(calc_rsi(closes_5m[: len(closes_5m) - k], 14) for k in range(1, 7))
-
-        if (
-            after_10am
-            and is_green
-            and close_in_candle_pct >= 70.0
-            and last_5m["close"] > ema21_5m
-            and prev_5m["close"] <= ema21_5m
-            and min_recent_rsi <= 35.0
-            and 45.0 <= rsi_5m <= 65.0
-            and (vwap is None or fut_close is None or fut_close >= vwap)
-        ):
-            candidate = ("CE", "VWAP/EMA21 Reclaim", recent_low, res_level, True)
-        elif (
-            after_10am
-            and is_red
-            and close_in_candle_pct <= 30.0
-            and last_5m["close"] < ema21_5m
-            and prev_5m["close"] >= ema21_5m
-            and max_recent_rsi >= 65.0
-            and 35.0 <= rsi_5m <= 55.0
-            and (vwap is None or fut_close is None or fut_close <= vwap)
-        ):
-            candidate = ("PE", "VWAP/EMA21 Reclaim", sup_level, recent_high, True)
-
-        # 2. 15m-Aligned Structural BOS / CHoCH (Bullish CHoCH blocked before 10:00 AM)
-        if not candidate and not is_chop_morning:
-            if after_10am and bull_15m_ok and struct_event_5m in ("CHoCH_BULLISH", "BOS_BULLISH") and is_green and close_in_candle_pct >= 65.0 and body <= atr_5m * 3.0:
-                lbl = "CHoCH Bullish Reversal" if "CHoCH" in struct_event_5m else "BOS Bullish Breakout"
-                candidate = ("CE", lbl, swing_low, res_level, True)
-            elif bear_15m_ok and struct_event_5m in ("CHoCH_BEARISH", "BOS_BEARISH") and is_red and close_in_candle_pct <= 35.0 and body <= atr_5m * 3.0:
-                lbl = "CHoCH Bearish Reversal" if "CHoCH" in struct_event_5m else "BOS Bearish Breakdown"
-                candidate = ("PE", lbl, sup_level, swing_high, True)
-
-        # 3. Breakout / Breakdown Retests (9:30+) & Direct Key Level Breakouts (10:00 AM+)
-        if not candidate and not is_chop_morning:
-            if is_green and prev_5m["close"] > res_level and last_5m["low"] <= res_level + retest_buf and last_5m["close"] > res_level:
-                candidate = ("CE", "Breakout Retest", sup_level, res_level, True)
-            elif is_red and prev_5m["close"] < sup_level and last_5m["high"] >= sup_level - retest_buf and last_5m["close"] < sup_level:
-                candidate = ("PE", "Breakdown Retest", sup_level, res_level, True)
-            elif after_10am and bull_15m_ok and is_green and last_5m["close"] > res_level and prev_5m["close"] <= res_level and close_in_candle_pct >= 65.0 and body <= atr_5m * 3.0:
-                candidate = ("CE", "Key Level Breakout", sup_level, res_level, True)
-            elif after_10am and bear_15m_ok and is_red and last_5m["close"] < sup_level and prev_5m["close"] >= sup_level and close_in_candle_pct <= 35.0 and body <= atr_5m * 3.0:
-                candidate = ("PE", "Key Level Breakdown", sup_level, res_level, True)
-
-        # 4. 15m/5m Trend Momentum Scalp
-        if not candidate and not is_chop_morning:
-            if (
-                ema9_15m > ema21_15m
-                and ema9_5m > ema21_5m
-                and is_green
-                and close_in_candle_pct >= 68.0
-                and rel_vol >= 1.10
-                and last_5m["low"] <= ema9_5m + retest_buf
-                and 53 <= rsi_5m <= 69
-                and body <= atr_5m * 2.2
-            ):
-                candidate = ("CE", "Momentum Scalp (15m/5m)", sup_level, res_level, False)
-            elif (
-                ema9_15m < ema21_15m
-                and ema9_5m < ema21_5m
-                and is_red
-                and close_in_candle_pct <= 32.0
-                and rel_vol >= 1.10
-                and last_5m["high"] >= ema9_5m - retest_buf
-                and 31 <= rsi_5m <= 47
-                and body <= atr_5m * 2.2
-            ):
-                candidate = ("PE", "Momentum Scalp (15m/5m)", sup_level, res_level, False)
-
-        if candidate:
-            if candidate[0] == "CE" and exhausted_up and candidate[1] != "VWAP/EMA21 Reclaim":
-                return {"status": "NO_TRADE", "spot": spot, "pdh": pdh, "pdl": pdl, "pdc": pdc, "data_source": data_source, "api_warning": api_warning_str, "reason": f"Anti-Exhaustion Guard: NIFTY already up +{round(spot - day_low_so_far, 1)} pts from day low"}
-            if candidate[0] == "PE" and exhausted_dn and candidate[1] != "VWAP/EMA21 Reclaim":
-                return {"status": "NO_TRADE", "spot": spot, "pdh": pdh, "pdl": pdl, "pdc": pdc, "data_source": data_source, "api_warning": api_warning_str, "reason": f"Anti-Exhaustion Guard: NIFTY already down -{round(day_high_so_far - spot, 1)} pts from day high"}
-
-        if not candidate:
-            chop_note = f" | Chop Morning ({morning_range} pts < 70)" if is_chop_morning else ""
-            return {
-                "status": "NO_TRADE",
-                "spot": spot,
-                "pdh": pdh,
-                "pdl": pdl,
-                "pdc": pdc,
-                "data_source": data_source,
-                "api_warning": api_warning_str,
-                "reason": f"[{session_window}{chop_note}] 5m={struct_5m} ({struct_event_5m}), 15m={struct_15m}, RSI={rsi_5m} — awaiting A+ trigger",
-            }
+        chop_note = f" | Chop Morning ({morning_range} pts < 70)" if is_chop_morning else ""
+        return {
+            "status": "NO_TRADE",
+            "spot": spot,
+            "pdh": pdh,
+            "pdl": pdl,
+            "pdc": pdc,
+            "data_source": data_source,
+            "api_warning": api_warning_str,
+            "reason": f"[{session_window}{chop_note}] 5m={struct_5m} ({struct_event_5m}), 15m={struct_15m}, RSI={rsi_5m} — awaiting A+ trigger",
+        }
 
     side, pattern, nearest_sup, nearest_res, is_key_level = candidate
 

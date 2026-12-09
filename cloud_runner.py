@@ -419,8 +419,7 @@ def run_single_cloud_check():
         save_state(state)
         return
 
-    is_btst_window = (1510 <= current_hhmm <= 1525)
-    scan_mode = "BTST" if is_btst_window else "INTRADAY"
+    scan_mode = "INTRADAY"
 
     try:
         setup = evaluate_nifty_setup(smart_api, mode=scan_mode)
@@ -456,65 +455,6 @@ def run_single_cloud_check():
             detail="Capital protection lock activated — no further trades will be given today.",
             spot=spot,
         )
-
-    # 2. Institutional BTST Window (3:10 PM - 3:25 PM IST)
-    if is_btst_window and not state.get("btst_checked", False):
-        risky_overnight, overnight_reason = check_overnight_btst_risk(state["macro_events"])
-        if sl_hits_today >= MAX_SL_PER_DAY:
-            send_telegram_message(
-                f"🌙 <b>BTST CLOSING SCAN — SKIPPED</b>\n🛡️ Daily Max SL Lock ({sl_hits_today}/{MAX_SL_PER_DAY}) active."
-            )
-            state["btst_checked"] = True
-        elif risky_overnight:
-            send_telegram_message(
-                f"🌙 <b>BTST CLOSING SCAN (3:15 PM) — NO OVERNIGHT TRADE</b>\n"
-                f"📍 NIFTY Spot: <b>{spot}</b>\n"
-                f"🛡️ <b>Reason:</b> {overnight_reason}\n"
-                f"💡 Capital protected from overnight gap/theta risk."
-            )
-            state["btst_checked"] = True
-            state["hourly_no_trade_reasons"].append(f"{now_ist.strftime('%H:%M')}: BTST skipped ({overnight_reason})")
-        elif setup.get("status") != "POTENTIAL_SETUP":
-            reason = setup.get("reason", "Weak closing structure")
-            send_telegram_message(
-                f"🌙 <b>BTST CLOSING SCAN (3:15 PM) — NO OVERNIGHT TRADE</b>\n"
-                f"📍 NIFTY Spot: <b>{spot}</b>\n"
-                f"❓ <b>Reason:</b> {reason}\n"
-                f"💡 No institutional closing edge detected."
-            )
-            state["btst_checked"] = True
-            state["hourly_no_trade_reasons"].append(f"{now_ist.strftime('%H:%M')}: BTST skipped ({reason})")
-        else:
-            ai_audit = validate_signal_with_gemini(setup)
-            if ai_audit.get("decision") == "PASS":
-                msg = format_v48_signal_alert(setup, ai_audit)
-                if send_telegram_message(msg):
-                    state["btst_checked"] = True
-                    state["trades"].append({
-                        "time": now_ist.strftime("%H:%M"),
-                        "hour": now_ist.hour,
-                        "mode": "BTST",
-                        "side": setup["side"],
-                        "pattern": setup["pattern"],
-                        "strike": setup["strike"],
-                        "entry": setup["spot"],
-                        "sl": setup["sl"],
-                        "t1": setup["target_1"],
-                        "t2": setup["target_2"],
-                        "t3": setup["target_3"],
-                        "sl_hit": False,
-                    })
-            else:
-                veto_reason = ai_audit.get("risk_warning", "AI Risk Officer Veto")
-                send_telegram_message(
-                    f"🌙 <b>BTST CLOSING SCAN (3:15 PM) — AI RISK VETO</b>\n"
-                    f"📍 NIFTY Spot: <b>{spot}</b>\n"
-                    f"🛡️ <b>AI Audit:</b> {veto_reason}"
-                )
-                state["btst_checked"] = True
-        save_state(state)
-        maybe_send_hourly_report(now_ist, state, spot, sl_hits_today)
-        return
 
     # 3. Intraday Signal Checks (9:30 AM - 2:30 PM IST)
     if setup.get("status") != "POTENTIAL_SETUP":
