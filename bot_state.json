@@ -12,7 +12,8 @@
     "14:10: BTST Filter: Day Range Pos=19.7%, RSI=43.49, RelVol=0.81x",
     "14:15: BTST Filter: Day Range Pos=16.6%, RSI=41.69, RelVol=0.28x",
     "14:20: BTST Filter: Day Range Pos=13.2%, RSI=39.7, RelVol=0.37x",
-    "14:25: BTST Filter: Day Range Pos=16.3%, RSI=42.34, RelVol=0.53x"
+    "14:25: BTST Filter: Day Range Pos=16.3%, RSI=42.34, RelVol=0.53x",
+    "14:31: [LATE_SESSION_LOCKED] Fresh intraday entries restricted to 9:30 AM \u2013 2:30 PM IST"
   ],
   "api_health_state": "OK",
   "last_api_issue": "",
