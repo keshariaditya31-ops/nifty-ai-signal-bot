@@ -8,7 +8,8 @@
   "off_day_heartbeats": [],
   "trades": [],
   "hourly_no_trade_reasons": [
-    "10:05: BTST Filter: Day Range Pos=35.3%, RSI=44.99, RelVol=1.0x"
+    "10:05: BTST Filter: Day Range Pos=35.3%, RSI=44.99, RelVol=1.0x",
+    "10:10: BTST Filter: Day Range Pos=35.8%, RSI=45.15, RelVol=0.82x"
   ],
   "api_health_state": "OK",
   "last_api_issue": "",
