@@ -59,7 +59,8 @@
   "hourly_no_trade_reasons": [
     "10:05: [MORNING_TREND] 5m=CONSOLIDATION (NONE), 15m=CONSOLIDATION, RSI=47.89 \u2014 awaiting A+ trigger",
     "10:10: [MORNING_TREND] 5m=BULLISH_HH_HL (NONE), 15m=CONSOLIDATION, RSI=50.73 \u2014 awaiting A+ trigger",
-    "10:15: [MORNING_TREND] 5m=BULLISH_HH_HL (NONE), 15m=CONSOLIDATION, RSI=47.26 \u2014 awaiting A+ trigger"
+    "10:15: [MORNING_TREND] 5m=BULLISH_HH_HL (NONE), 15m=CONSOLIDATION, RSI=47.26 \u2014 awaiting A+ trigger",
+    "10:20: [MORNING_TREND] 5m=CONSOLIDATION (NONE), 15m=CONSOLIDATION, RSI=41.54 \u2014 awaiting A+ trigger"
   ],
   "api_health_state": "OK",
   "last_api_issue": "",
