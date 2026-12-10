@@ -421,6 +421,15 @@ def run_single_cloud_check():
 
     scan_mode = "INTRADAY"
 
+    # Pre-Warm Smart Wait: if triggered at :04/:09/:14..., wait until :05:02/:10:02/:15:02 for exact candle close
+    now_pre = datetime.now(IST)
+    if now_pre.minute % 5 == 4:
+        wait_sec = (60 - now_pre.second) + 2
+        if 0 < wait_sec <= 65:
+            print(f"?? Pre-warmed at {now_pre.strftime('%H:%M:%S')} IST ? waiting {wait_sec}s for exact 5m candle close...")
+            time.sleep(wait_sec)
+            now_ist = datetime.now(IST)
+
     try:
         setup = evaluate_nifty_setup(smart_api, mode=scan_mode)
     except Exception as e:
