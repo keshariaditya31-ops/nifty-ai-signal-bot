@@ -57,7 +57,8 @@
   "off_day_heartbeats": [],
   "trades": [],
   "hourly_no_trade_reasons": [
-    "09:15: [OPENING_VOLATILITY] Fresh intraday entries restricted to 9:30 AM \u2013 2:30 PM IST"
+    "09:15: [OPENING_VOLATILITY] Fresh intraday entries restricted to 9:30 AM \u2013 2:30 PM IST",
+    "09:20: [OPENING_VOLATILITY] Fresh intraday entries restricted to 9:30 AM \u2013 2:30 PM IST"
   ],
   "api_health_state": "OK",
   "last_api_issue": "",
