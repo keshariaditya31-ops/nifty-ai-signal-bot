@@ -66,7 +66,8 @@
     "13:35: [MIDDAY_CHOP] 5m=BEARISH_LH_LL (BOS_BEARISH), 15m=CONSOLIDATION, RSI=32.32 \u2014 awaiting A+ trigger",
     "13:40: [MIDDAY_CHOP] 5m=BEARISH_LH_LL (NONE), 15m=CONSOLIDATION, RSI=35.73 \u2014 awaiting A+ trigger",
     "13:45: [AFTERNOON_TREND] 5m=BEARISH_LH_LL (BOS_BEARISH), 15m=CONSOLIDATION, RSI=33.82 \u2014 awaiting A+ trigger",
-    "13:50: Anti-Exhaustion Guard: NIFTY already down -218.4 pts from day high"
+    "13:50: Anti-Exhaustion Guard: NIFTY already down -218.4 pts from day high",
+    "13:55: Anti-Exhaustion Guard: NIFTY already down -231.1 pts from day high"
   ],
   "api_health_state": "OK",
   "last_api_issue": "",
