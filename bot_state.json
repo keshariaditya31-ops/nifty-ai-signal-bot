@@ -58,7 +58,8 @@
   "trades": [],
   "hourly_no_trade_reasons": [
     "11:05: [MORNING_TREND] 5m=BEARISH_LH_LL (NONE), 15m=BULLISH_HH_HL, RSI=43.03 \u2014 awaiting A+ trigger",
-    "11:10: [MORNING_TREND] 5m=BEARISH_LH_LL (NONE), 15m=BULLISH_HH_HL, RSI=41.29 \u2014 awaiting A+ trigger"
+    "11:10: [MORNING_TREND] 5m=BEARISH_LH_LL (NONE), 15m=BULLISH_HH_HL, RSI=41.29 \u2014 awaiting A+ trigger",
+    "11:15: [MORNING_TREND] 5m=BEARISH_LH_LL (NONE), 15m=BULLISH_HH_HL, RSI=45.47 \u2014 awaiting A+ trigger"
   ],
   "api_health_state": "OK",
   "last_api_issue": "",
