@@ -58,7 +58,8 @@
   "trades": [],
   "hourly_no_trade_reasons": [
     "12:05: [MIDDAY_CHOP] 5m=BEARISH_LH_LL (NONE), 15m=BEARISH_LH_LL, RSI=49.96 \u2014 awaiting A+ trigger",
-    "12:10: [MIDDAY_CHOP] 5m=BULLISH_HH_HL (BOS_BULLISH), 15m=BULLISH_HH_HL, RSI=53.94 \u2014 awaiting A+ trigger"
+    "12:10: [MIDDAY_CHOP] 5m=BULLISH_HH_HL (BOS_BULLISH), 15m=BULLISH_HH_HL, RSI=53.94 \u2014 awaiting A+ trigger",
+    "12:15: [MIDDAY_CHOP] 5m=CONSOLIDATION (NONE), 15m=BEARISH_LH_LL, RSI=51.34 \u2014 awaiting A+ trigger"
   ],
   "api_health_state": "OK",
   "last_api_issue": "",
