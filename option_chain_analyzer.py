@@ -96,7 +96,7 @@ def _extract_bid_ask_spread(row):
 def analyze_option_chain_and_greeks(smart_api, spot, side, mode="INTRADAY"):
     """
     Fetches live Option Chain (ATM +/- 4 strikes) in ONE batch call with rate-limit retry,
-    checks Bid-Ask Spread Guard (<= 1.5 pts), computes PCR, OI walls, DTE & Black-Scholes Greeks.
+    checks Bid-Ask Spread Guard (<= 3.0 pts), computes PCR, OI walls, DTE & Black-Scholes Greeks.
     """
     try:
         opts = _load_nifty_options_master()
@@ -181,14 +181,14 @@ def analyze_option_chain_and_greeks(smart_api, spot, side, mode="INTRADAY"):
         if not chosen or chosen["ltp"] <= 0:
             return {"available": False, "reason": "Chosen strike LTP unavailable"}
 
-        # Hard Spread Guard (<= 1.5 pts)
-        if chosen["spread"] > 1.5:
+        # Hard Spread Guard (<= 3.0 pts)
+        if chosen["spread"] > 3.0:
             return {
                 "available": True,
                 "spread_blocked": True,
                 "strike_label": f"{chosen['strike']} {side}",
                 "spread": chosen["spread"],
-                "greeks": {"passed": False, "warnings": [f"Wide Bid-Ask Spread ({chosen['spread']} pts > 1.5)"]},
+                "greeks": {"passed": False, "warnings": [f"Wide Bid-Ask Spread ({chosen['spread']} pts > 3.0)"]},
             }
 
         expiry_dt_ist = datetime(

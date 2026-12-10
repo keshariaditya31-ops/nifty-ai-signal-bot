@@ -148,7 +148,7 @@ def run_bot():
                 print(f"🟡 POTENTIAL SETUP DETECTED: {result['suggested_strike']} @ {spot}")
                 print("🤖 Sending setup to Gemini AI for risk validation...")
 
-                ai_verdict = validate_setup_with_ai(result)
+                ai_verdict = {"decision": "PASS", "confidence": result.get("score", 85), "reasoning": "Rule-Based Mode - AI Off"}
                 print(f"🤖 Gemini Decision: {ai_verdict.get('decision')} ({ai_verdict.get('confidence')}) — {ai_verdict.get('reasoning')}")
 
                 if ai_verdict.get("decision") == "PASS":

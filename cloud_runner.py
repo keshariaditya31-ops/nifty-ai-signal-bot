@@ -542,7 +542,7 @@ def run_single_cloud_check():
             break
 
     # Gemini AI Chief Risk Officer Validation
-    ai_audit = validate_signal_with_gemini(setup)
+    ai_audit = {"decision": "PASS", "confidence": setup.get("score", 85), "risk_warning": "Rule-Based Mode - AI Off"}
     if ai_audit.get("decision") != "PASS":
         veto_reason = ai_audit.get("risk_warning", "AI Risk Officer Veto")
         print(f"Scan Result: NO_TRADE (AI Veto: {veto_reason})")

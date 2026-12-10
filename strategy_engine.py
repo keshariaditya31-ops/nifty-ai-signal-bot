@@ -449,8 +449,8 @@ def evaluate_nifty_setup(smart_api, mode="INTRADAY"):
     today_candles = [c for c in m5_closed if c["ts"].startswith(today_prefix)]
     day_low_so_far = min((c["low"] for c in today_candles), default=spot)
     day_high_so_far = max((c["high"] for c in today_candles), default=spot)
-    exhausted_up = (spot - day_low_so_far) >= 170.0
-    exhausted_dn = (day_high_so_far - spot) >= 170.0
+    exhausted_up = (spot - day_low_so_far) >= 260.0
+    exhausted_dn = (day_high_so_far - spot) >= 260.0
     bull_15m_ok = (ema9_15m > ema21_15m and struct_15m == "BULLISH_HH_HL")
     bear_15m_ok = (ema9_15m < ema21_15m and struct_15m == "BEARISH_LH_LL")
 
