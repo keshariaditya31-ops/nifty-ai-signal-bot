@@ -65,7 +65,8 @@
     "10:31: [MORNING_TREND] 5m=CONSOLIDATION (NONE), 15m=CONSOLIDATION, RSI=43.06 \u2014 awaiting A+ trigger",
     "10:35: [MORNING_TREND] 5m=CONSOLIDATION (NONE), 15m=CONSOLIDATION, RSI=40.84 \u2014 awaiting A+ trigger",
     "10:40: [MORNING_TREND] 5m=BEARISH_LH_LL (NONE), 15m=CONSOLIDATION, RSI=44.55 \u2014 awaiting A+ trigger",
-    "10:45: [MORNING_TREND] Momentum Scalp (15m/5m) (PE) scored 64/100 (needs >=74)"
+    "10:45: [MORNING_TREND] Momentum Scalp (15m/5m) (PE) scored 64/100 (needs >=74)",
+    "10:50: [MORNING_TREND] 5m=BEARISH_LH_LL (NONE), 15m=CONSOLIDATION, RSI=43.69 \u2014 awaiting A+ trigger"
   ],
   "api_health_state": "OK",
   "last_api_issue": "",
