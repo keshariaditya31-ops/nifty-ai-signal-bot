@@ -64,7 +64,8 @@
     "12:25: [MIDDAY_CHOP] 5m=BULLISH_HH_HL (NONE), 15m=BEARISH_LH_LL, RSI=43.59 \u2014 awaiting A+ trigger",
     "12:31: [MIDDAY_CHOP] Breakdown Retest (PE) scored 58/100 (needs >=80)",
     "12:35: [MIDDAY_CHOP] Breakdown Retest (PE) scored 58/100 (needs >=80)",
-    "12:40: [MIDDAY_CHOP] 5m=BULLISH_HH_HL (NONE), 15m=BEARISH_LH_LL, RSI=40.12 \u2014 awaiting A+ trigger"
+    "12:40: [MIDDAY_CHOP] 5m=BULLISH_HH_HL (NONE), 15m=BEARISH_LH_LL, RSI=40.12 \u2014 awaiting A+ trigger",
+    "12:45: [MIDDAY_CHOP] 5m=BULLISH_HH_HL (NONE), 15m=CONSOLIDATION, RSI=46.28 \u2014 awaiting A+ trigger"
   ],
   "api_health_state": "OK",
   "last_api_issue": "",
