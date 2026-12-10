@@ -58,7 +58,8 @@
   "trades": [],
   "hourly_no_trade_reasons": [
     "13:05: [MIDDAY_CHOP] 5m=BEARISH_LH_LL (NONE), 15m=CONSOLIDATION, RSI=41.77 \u2014 awaiting A+ trigger",
-    "13:10: Anti-Exhaustion Guard: NIFTY already down -185.2 pts from day high"
+    "13:10: Anti-Exhaustion Guard: NIFTY already down -185.2 pts from day high",
+    "13:15: Anti-Exhaustion Guard: NIFTY already down -188.9 pts from day high"
   ],
   "api_health_state": "OK",
   "last_api_issue": "",
