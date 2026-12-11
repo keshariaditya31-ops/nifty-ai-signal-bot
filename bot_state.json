@@ -10,7 +10,8 @@
   "hourly_no_trade_reasons": [
     "12:05: [MIDDAY_CHOP] 5m=BULLISH_HH_HL (NONE), 15m=CONSOLIDATION, RSI=53.23 \u2014 awaiting A+ trigger",
     "12:10: [MIDDAY_CHOP] 5m=BULLISH_HH_HL (NONE), 15m=CONSOLIDATION, RSI=53.97 \u2014 awaiting A+ trigger",
-    "12:15: [MIDDAY_CHOP] Breakdown Retest (PE) scored 49/100 (needs >=80)"
+    "12:15: [MIDDAY_CHOP] Breakdown Retest (PE) scored 49/100 (needs >=80)",
+    "12:25: [MIDDAY_CHOP] 5m=BULLISH_HH_HL (NONE), 15m=BULLISH_HH_HL, RSI=64.76 \u2014 awaiting A+ trigger"
   ],
   "api_health_state": "OK",
   "last_api_issue": "",
