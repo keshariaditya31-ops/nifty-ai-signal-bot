@@ -4,20 +4,10 @@
   "btst_checked": false,
   "macro_events": [],
   "last_signal_time": null,
-  "last_hourly_report_slot": "11:00",
+  "last_hourly_report_slot": "12:00",
   "off_day_heartbeats": [],
   "trades": [],
-  "hourly_no_trade_reasons": [
-    "11:05: [MORNING_TREND] VWAP/EMA21 Reclaim (CE) scored 57/100 (needs >=74)",
-    "11:10: [MORNING_TREND] 5m=CONSOLIDATION (NONE), 15m=BEARISH_LH_LL, RSI=45.3 \u2014 awaiting A+ trigger",
-    "11:15: [MORNING_TREND] 5m=CONSOLIDATION (NONE), 15m=BEARISH_LH_LL, RSI=37.92 \u2014 awaiting A+ trigger",
-    "11:25: [MORNING_TREND] 5m=CONSOLIDATION (NONE), 15m=CONSOLIDATION, RSI=41.11 \u2014 awaiting A+ trigger",
-    "11:30: [MORNING_TREND] 5m=CONSOLIDATION (NONE), 15m=CONSOLIDATION, RSI=45.64 \u2014 awaiting A+ trigger",
-    "11:40: [MORNING_TREND] 5m=CONSOLIDATION (NONE), 15m=CONSOLIDATION, RSI=45.1 \u2014 awaiting A+ trigger",
-    "11:45: [MIDDAY_CHOP] 5m=BULLISH_HH_HL (BOS_BULLISH), 15m=CONSOLIDATION, RSI=53.26 \u2014 awaiting A+ trigger",
-    "11:50: [MIDDAY_CHOP] 5m=CONSOLIDATION (NONE), 15m=CONSOLIDATION, RSI=51.49 \u2014 awaiting A+ trigger",
-    "11:55: [MIDDAY_CHOP] 5m=BULLISH_HH_HL (BOS_BULLISH), 15m=CONSOLIDATION, RSI=54.51 \u2014 awaiting A+ trigger"
-  ],
+  "hourly_no_trade_reasons": [],
   "api_health_state": "OK",
   "last_api_issue": "",
   "notified_blockers": []
