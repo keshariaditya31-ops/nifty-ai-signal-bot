@@ -14,7 +14,8 @@
     "11:25: [MORNING_TREND] 5m=CONSOLIDATION (NONE), 15m=CONSOLIDATION, RSI=41.11 \u2014 awaiting A+ trigger",
     "11:30: [MORNING_TREND] 5m=CONSOLIDATION (NONE), 15m=CONSOLIDATION, RSI=45.64 \u2014 awaiting A+ trigger",
     "11:40: [MORNING_TREND] 5m=CONSOLIDATION (NONE), 15m=CONSOLIDATION, RSI=45.1 \u2014 awaiting A+ trigger",
-    "11:45: [MIDDAY_CHOP] 5m=BULLISH_HH_HL (BOS_BULLISH), 15m=CONSOLIDATION, RSI=53.26 \u2014 awaiting A+ trigger"
+    "11:45: [MIDDAY_CHOP] 5m=BULLISH_HH_HL (BOS_BULLISH), 15m=CONSOLIDATION, RSI=53.26 \u2014 awaiting A+ trigger",
+    "11:50: [MIDDAY_CHOP] 5m=CONSOLIDATION (NONE), 15m=CONSOLIDATION, RSI=51.49 \u2014 awaiting A+ trigger"
   ],
   "api_health_state": "OK",
   "last_api_issue": "",
