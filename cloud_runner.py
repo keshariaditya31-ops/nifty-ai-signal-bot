@@ -248,7 +248,8 @@ def format_v48_signal_alert(setup, ai_audit):
         greeks_block = (
             f"\n💎 <b>Option Contract ({opt_lvl['symbol']} | Exp: {opt_lvl['expiry']}):</b>\n"
             f"• <b>Option LTP Entry:</b> ₹{opt_lvl['entry']} | <b>SL:</b> ₹{opt_lvl['sl']} | <b>T1:</b> ₹{opt_lvl['t1']} | <b>T2:</b> ₹{opt_lvl['t2']}\n"
-            f"• <b>Greeks & OI:</b> Delta {g['delta']} | Theta {g['theta']}/day ({g['theta_burn_pct']}%) | IV {oc['iv']}% | PCR {oc['pcr']}\n"
+            f"• <b>Greeks & OI:</b> Delta {g.get('delta', 'N/A')} | Theta {g.get('theta', g.get('theta_daily', 'N/A'))}/day ({g.get('theta_burn_pct', 'N/A')}%) | IV {oc.get('iv', 'N/A')}% | PCR {oc.get('pcr', 'N/A')}\n"
+
         )
 
     hold_note = (
