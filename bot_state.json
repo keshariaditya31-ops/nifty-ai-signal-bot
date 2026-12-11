@@ -4,21 +4,10 @@
   "btst_checked": false,
   "macro_events": [],
   "last_signal_time": null,
-  "last_hourly_report_slot": "12:00",
+  "last_hourly_report_slot": "13:00",
   "off_day_heartbeats": [],
   "trades": [],
-  "hourly_no_trade_reasons": [
-    "12:05: [MIDDAY_CHOP] 5m=BULLISH_HH_HL (NONE), 15m=CONSOLIDATION, RSI=53.23 \u2014 awaiting A+ trigger",
-    "12:10: [MIDDAY_CHOP] 5m=BULLISH_HH_HL (NONE), 15m=CONSOLIDATION, RSI=53.97 \u2014 awaiting A+ trigger",
-    "12:15: [MIDDAY_CHOP] Breakdown Retest (PE) scored 49/100 (needs >=80)",
-    "12:25: [MIDDAY_CHOP] 5m=BULLISH_HH_HL (NONE), 15m=BULLISH_HH_HL, RSI=64.76 \u2014 awaiting A+ trigger",
-    "12:30: [MIDDAY_CHOP] 5m=BULLISH_HH_HL (NONE), 15m=BULLISH_HH_HL, RSI=66.81 \u2014 awaiting A+ trigger",
-    "12:35: [MIDDAY_CHOP] 5m=BULLISH_HH_HL (NONE), 15m=CONSOLIDATION, RSI=68.83 \u2014 awaiting A+ trigger",
-    "12:40: [MIDDAY_CHOP] 5m=BULLISH_HH_HL (NONE), 15m=CONSOLIDATION, RSI=71.88 \u2014 awaiting A+ trigger",
-    "12:45: [MIDDAY_CHOP] 5m=BULLISH_HH_HL (NONE), 15m=CONSOLIDATION, RSI=72.46 \u2014 awaiting A+ trigger",
-    "12:50: [MIDDAY_CHOP] 5m=BULLISH_HH_HL (NONE), 15m=CONSOLIDATION, RSI=77.19 \u2014 awaiting A+ trigger",
-    "12:55: [MIDDAY_CHOP] 5m=BULLISH_HH_HL (NONE), 15m=CONSOLIDATION, RSI=73.04 \u2014 awaiting A+ trigger"
-  ],
+  "hourly_no_trade_reasons": [],
   "api_health_state": "OK",
   "last_api_issue": "",
   "notified_blockers": []
