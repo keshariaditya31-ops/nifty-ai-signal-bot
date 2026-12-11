@@ -9,7 +9,8 @@
   "trades": [],
   "hourly_no_trade_reasons": [
     "14:05: Anti-Exhaustion Guard: NIFTY already up +365.7 pts from day low",
-    "14:10: [AFTERNOON_TREND] 5m=BULLISH_HH_HL (NONE), 15m=BULLISH_HH_HL, RSI=77.05 \u2014 awaiting A+ trigger"
+    "14:10: [AFTERNOON_TREND] 5m=BULLISH_HH_HL (NONE), 15m=BULLISH_HH_HL, RSI=77.05 \u2014 awaiting A+ trigger",
+    "14:15: [AFTERNOON_TREND] 5m=BULLISH_HH_HL (NONE), 15m=BULLISH_HH_HL, RSI=78.46 \u2014 awaiting A+ trigger"
   ],
   "api_health_state": "OK",
   "last_api_issue": "",
