@@ -9,7 +9,8 @@
   "trades": [],
   "hourly_no_trade_reasons": [
     "10:05: [MORNING_TREND] 5m=BEARISH_LH_LL (NONE), 15m=CONSOLIDATION, RSI=48.48 \u2014 awaiting A+ trigger",
-    "10:10: [MORNING_TREND] 5m=BEARISH_LH_LL (NONE), 15m=CONSOLIDATION, RSI=52.4 \u2014 awaiting A+ trigger"
+    "10:10: [MORNING_TREND] 5m=BEARISH_LH_LL (NONE), 15m=CONSOLIDATION, RSI=52.4 \u2014 awaiting A+ trigger",
+    "10:15: [MORNING_TREND] 5m=BEARISH_LH_LL (NONE), 15m=CONSOLIDATION, RSI=44.35 \u2014 awaiting A+ trigger"
   ],
   "api_health_state": "OK",
   "last_api_issue": "",
