@@ -209,7 +209,7 @@ def evaluate_engine(variant_name, target_dates, daily_c, hour_c, m15_c, m5_c, fu
                     elif ema9_15m < ema21_15m and ema9_5m < ema21_5m and is_red and close_in_candle_pct <= 32.0 and rel_vol >= 1.10 and last_5m["high"] >= ema9_5m - retest_buf and 31 <= rsi_5m <= 47 and body <= atr_5m * 2.2:
                         candidate = ("PE", "Momentum Scalp", sup_level, res_level)
 
-            # ================= V4.8 CHART-INSIGHT UPGRADE =================
+            # ================= V4.8 / V4.9 CHART-INSIGHT UPGRADE =================
             elif variant_name == "V4.8_UPGRADED":
                 after_10am = (hhmm_str >= "10:00")
 
@@ -249,11 +249,27 @@ def evaluate_engine(variant_name, target_dates, daily_c, hour_c, m15_c, m5_c, fu
                     elif bear_15m_ok and struct_event_5m in ("CHoCH_BEARISH", "BOS_BEARISH") and is_red and close_in_candle_pct <= 35.0 and body <= atr_5m * 3.0:
                         candidate = ("PE", "CHoCH/BOS Bear", sup_level, swing_high)
 
-                # 3. Retests (Allowed anytime after 9:30) + Direct Breakouts (Only after 10:00 AM)
+                # 3. Trend-Aligned Retests + Direct Breakouts (Only after 10:00 AM)
                 if not candidate and not is_chop_morning:
-                    if is_green and prev_5m["close"] > res_level and last_5m["low"] <= res_level + retest_buf and last_5m["close"] > res_level:
+                    if (
+                        bull_15m_ok
+                        and struct_5m == "BULLISH_HH_HL"
+                        and is_green
+                        and close_in_candle_pct >= 65.0
+                        and prev_5m["close"] > res_level
+                        and last_5m["low"] <= res_level + retest_buf
+                        and last_5m["close"] > res_level
+                    ):
                         candidate = ("CE", "Breakout Retest", sup_level, res_level)
-                    elif is_red and prev_5m["close"] < sup_level and last_5m["high"] >= sup_level - retest_buf and last_5m["close"] < sup_level:
+                    elif (
+                        bear_15m_ok
+                        and struct_5m == "BEARISH_LH_LL"
+                        and is_red
+                        and close_in_candle_pct <= 35.0
+                        and prev_5m["close"] < sup_level
+                        and last_5m["high"] >= sup_level - retest_buf
+                        and last_5m["close"] < sup_level
+                    ):
                         candidate = ("PE", "Breakdown Retest", sup_level, res_level)
                     elif after_10am and bull_15m_ok and is_green and last_5m["close"] > res_level and prev_5m["close"] <= res_level and close_in_candle_pct >= 65.0 and body <= atr_5m * 3.0:
                         candidate = ("CE", "Level Breakout", sup_level, res_level)
@@ -422,17 +438,36 @@ def evaluate_engine(variant_name, target_dates, daily_c, hour_c, m15_c, m5_c, fu
     }
 
 
+def _norm(raw_c):
+    if isinstance(raw_c, tuple) and len(raw_c) >= 1:
+        raw_c = raw_c[0]
+    out = []
+    for r in (raw_c or []):
+        if isinstance(r, dict):
+            out.append(r)
+        elif isinstance(r, (list, tuple)) and len(r) >= 6:
+            out.append({
+                "ts": str(r[0]),
+                "open": float(r[1]),
+                "high": float(r[2]),
+                "low": float(r[3]),
+                "close": float(r[4]),
+                "volume": float(r[5]),
+            })
+    return out
+
+
 def run_v45_vs_v48_backtest():
     print("Connecting to Angel One SmartAPI for 1-MONTH V4.5 vs V4.8 HEAD-TO-HEAD TEST...")
     smart_api = connect_angel()
 
-    daily_c = fetch_candles(smart_api, "NSE", NIFTY_SPOT_TOKEN, "ONE_DAY", 50)
-    hour_c = fetch_candles(smart_api, "NSE", NIFTY_SPOT_TOKEN, "ONE_HOUR", 45)
-    m15_c = fetch_candles(smart_api, "NSE", NIFTY_SPOT_TOKEN, "FIFTEEN_MINUTE", 30)
-    m5_c = fetch_candles(smart_api, "NSE", NIFTY_SPOT_TOKEN, "FIVE_MINUTE", 30)
+    daily_c = _norm(fetch_candles(smart_api, "NSE", NIFTY_SPOT_TOKEN, "ONE_DAY", 50))
+    hour_c = _norm(fetch_candles(smart_api, "NSE", NIFTY_SPOT_TOKEN, "ONE_HOUR", 45))
+    m15_c = _norm(fetch_candles(smart_api, "NSE", NIFTY_SPOT_TOKEN, "FIFTEEN_MINUTE", 30))
+    m5_c = _norm(fetch_candles(smart_api, "NSE", NIFTY_SPOT_TOKEN, "FIVE_MINUTE", 30))
 
     fut_token, _ = get_nearest_nifty_fut_token()
-    fut_5m = fetch_candles(smart_api, "NFO", fut_token, "FIVE_MINUTE", 30) if fut_token else []
+    fut_5m = _norm(fetch_candles(smart_api, "NFO", fut_token, "FIVE_MINUTE", 30)) if fut_token else []
 
     all_trading_dates = sorted({c["ts"][:10] for c in m5_c})
     target_dates = all_trading_dates[2:] if len(all_trading_dates) > 5 else all_trading_dates
@@ -450,7 +485,7 @@ def run_v45_vs_v48_backtest():
         print(f"{lbl:<46} | {r['trades']:<7} | {r['wins']:<5} | {r['losses']:<6} | {r['accuracy']}%{'':<4} | {days_str:<12} | {r['net_pts']:+} pts")
     print("=" * 116)
 
-    print("\n📋 V4.8 ALL TRADES LOG (Check 1 Dec & 3 Dec):")
+    print("\n📋 V4.8 ALL TRADES LOG:")
     print("-" * 108)
     for t in v48["all_trades"]:
         print(f"{t['date']:<11} | {t['time']:<5} | {t['strike']:<9} | {t['pattern']:<22} | {str(t['score']) + '/100':<7} | {t['entry']:<9} | {t['outcome']:<15} | {t['pnl_pts']:+} pts")

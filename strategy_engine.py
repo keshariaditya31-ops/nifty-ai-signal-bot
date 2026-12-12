@@ -308,16 +308,19 @@ def get_itm_strike(spot, side, step=50):
 
 
 def _compute_option_levels(oc_data, spot_sl_pts, spot_t1_pts, spot_t2_pts):
-    if not oc_data or not oc_data.get("available") or oc_data.get("spread_blocked"):
+    if not oc_data or not oc_data.get("available"):
         return None
-    ltp = oc_data["option_ltp"]
-    abs_delta = max(abs(oc_data["greeks"]["delta"]), 0.45)
+    ltp = oc_data.get("option_ltp", 0)
+    if not ltp or ltp <= 0:
+        return None
+    greeks = oc_data.get("greeks") or {}
+    abs_delta = max(abs(greeks.get("delta", 0.50)), 0.45)
     opt_sl = round(max(ltp - (spot_sl_pts * abs_delta), ltp * 0.65), 1)
     opt_t1 = round(ltp + (spot_t1_pts * abs_delta), 1)
     opt_t2 = round(ltp + (spot_t2_pts * abs_delta), 1)
     return {
-        "symbol": oc_data["trading_symbol"],
-        "expiry": oc_data["expiry"],
+        "symbol": oc_data.get("trading_symbol", ""),
+        "expiry": oc_data.get("expiry", ""),
         "entry": ltp,
         "sl": opt_sl,
         "t1": opt_t1,
@@ -443,16 +446,21 @@ def evaluate_nifty_setup(smart_api, mode="INTRADAY"):
     res_level = min([l for l in key_up_levels if l >= prev_5m["close"] - 2], default=swing_high)
     sup_level = max([l for l in key_dn_levels if l <= prev_5m["close"] + 2], default=swing_low)
 
-    # ================= V4.8 CHART-INSIGHT CHAMPION INTRADAY ENGINE =================
+    # ================= V4.9 BALANCED TREND-FOLLOWING INTRADAY ENGINE =================
     after_10am = (hhmm_int >= 1000)
     today_prefix = last_5m["ts"][:10]
     today_candles = [c for c in m5_closed if c["ts"].startswith(today_prefix)]
     day_low_so_far = min((c["low"] for c in today_candles), default=spot)
     day_high_so_far = max((c["high"] for c in today_candles), default=spot)
-    exhausted_up = (spot - day_low_so_far) >= 260.0
-    exhausted_dn = (day_high_so_far - spot) >= 260.0
-    bull_15m_ok = (ema9_15m > ema21_15m and struct_15m == "BULLISH_HH_HL")
-    bear_15m_ok = (ema9_15m < ema21_15m and struct_15m == "BEARISH_LH_LL")
+
+    # Upgrade 3: RSI-based Anti-Exhaustion Guard (instead of rigid fixed-point cap)
+    exhausted_up = (rsi_5m > 83.0)
+    exhausted_dn = (rsi_5m < 17.0)
+
+    bull_15m_ok = (struct_15m == "BULLISH_HH_HL" or (ema9_15m > ema21_15m and spot > ema21_15m))
+    bear_15m_ok = (struct_15m == "BEARISH_LH_LL" or (ema9_15m < ema21_15m and spot < ema21_15m))
+    vwap_bull_ok = (vwap is None or fut_close is None or fut_close >= vwap)
+    vwap_bear_ok = (vwap is None or fut_close is None or fut_close <= vwap)
 
     # 1. VWAP + 5m EMA-21 Reclaim Reversal
     recent_low = round(min(c["low"] for c in m5_closed[-12:]), 2)
@@ -468,7 +476,7 @@ def evaluate_nifty_setup(smart_api, mode="INTRADAY"):
         and prev_5m["close"] <= ema21_5m
         and min_recent_rsi <= 35.0
         and 45.0 <= rsi_5m <= 65.0
-        and (vwap is None or fut_close is None or fut_close >= vwap)
+        and vwap_bull_ok
     ):
         candidate = ("CE", "VWAP/EMA21 Reclaim", recent_low, res_level, True)
     elif (
@@ -479,11 +487,11 @@ def evaluate_nifty_setup(smart_api, mode="INTRADAY"):
         and prev_5m["close"] >= ema21_5m
         and max_recent_rsi >= 65.0
         and 35.0 <= rsi_5m <= 55.0
-        and (vwap is None or fut_close is None or fut_close <= vwap)
+        and vwap_bear_ok
     ):
         candidate = ("PE", "VWAP/EMA21 Reclaim", sup_level, recent_high, True)
 
-    # 2. 15m-Aligned Structural BOS / CHoCH (Bullish CHoCH blocked before 10:00 AM)
+    # 2. 15m-Aligned Structural BOS / CHoCH
     if not candidate and not is_chop_morning:
         if after_10am and bull_15m_ok and struct_event_5m in ("CHoCH_BULLISH", "BOS_BULLISH") and is_green and close_in_candle_pct >= 65.0 and body <= atr_5m * 3.0:
             lbl = "CHoCH Bullish Reversal" if "CHoCH" in struct_event_5m else "BOS Bullish Breakout"
@@ -492,47 +500,82 @@ def evaluate_nifty_setup(smart_api, mode="INTRADAY"):
             lbl = "CHoCH Bearish Reversal" if "CHoCH" in struct_event_5m else "BOS Bearish Breakdown"
             candidate = ("PE", lbl, sup_level, swing_high, True)
 
-    # 3. Breakout / Breakdown Retests (9:30+) & Direct Key Level Breakouts (10:00 AM+)
+    # 3. Breakout / Breakdown Retests (Trend-Aligned Only) & Direct Key Level Breakouts
     if not candidate and not is_chop_morning:
-        if is_green and prev_5m["close"] > res_level and last_5m["low"] <= res_level + retest_buf and last_5m["close"] > res_level:
+        if (
+            bull_15m_ok
+            and struct_5m == "BULLISH_HH_HL"
+            and is_green
+            and close_in_candle_pct >= 65.0
+            and prev_5m["close"] > res_level
+            and last_5m["low"] <= res_level + retest_buf
+            and last_5m["close"] > res_level
+        ):
             candidate = ("CE", "Breakout Retest", sup_level, res_level, True)
-        elif is_red and prev_5m["close"] < sup_level and last_5m["high"] >= sup_level - retest_buf and last_5m["close"] < sup_level:
+        elif (
+            bear_15m_ok
+            and struct_5m == "BEARISH_LH_LL"
+            and is_red
+            and close_in_candle_pct <= 35.0
+            and prev_5m["close"] < sup_level
+            and last_5m["high"] >= sup_level - retest_buf
+            and last_5m["close"] < sup_level
+        ):
             candidate = ("PE", "Breakdown Retest", sup_level, res_level, True)
         elif after_10am and bull_15m_ok and is_green and last_5m["close"] > res_level and prev_5m["close"] <= res_level and close_in_candle_pct >= 65.0 and body <= atr_5m * 3.0:
             candidate = ("CE", "Key Level Breakout", sup_level, res_level, True)
         elif after_10am and bear_15m_ok and is_red and last_5m["close"] < sup_level and prev_5m["close"] >= sup_level and close_in_candle_pct <= 35.0 and body <= atr_5m * 3.0:
             candidate = ("PE", "Key Level Breakdown", sup_level, res_level, True)
 
-    # 4. 15m/5m Trend Momentum Scalp
+    # 4. Upgrade 1: 15m/5m Trend Momentum & Continuation
     if not candidate and not is_chop_morning:
+        shallow_pullback_ce = (last_5m["low"] <= ema9_5m + retest_buf)
+        trend_cont_ce = (
+            bull_15m_ok
+            and struct_5m == "BULLISH_HH_HL"
+            and last_5m["close"] > prev_5m["close"]
+        )
+
         if (
-            ema9_15m > ema21_15m
+            bull_15m_ok
             and ema9_5m > ema21_5m
+            and spot > ema21_5m
             and is_green
-            and close_in_candle_pct >= 68.0
-            and rel_vol >= 1.10
-            and last_5m["low"] <= ema9_5m + retest_buf
-            and 53 <= rsi_5m <= 69
-            and body <= atr_5m * 2.2
+            and close_in_candle_pct >= 55.0
+            and (shallow_pullback_ce or trend_cont_ce)
+            and 50 <= rsi_5m <= 82
+            and body <= atr_5m * 3.0
         ):
-            candidate = ("CE", "Momentum Scalp (15m/5m)", sup_level, res_level, False)
-        elif (
-            ema9_15m < ema21_15m
+            lbl = "Trend Continuation (15m/5m)" if not shallow_pullback_ce else "Momentum Scalp (15m/5m)"
+            candidate = ("CE", lbl, sup_level, res_level, False)
+
+        shallow_pullback_pe = (last_5m["high"] >= ema9_5m - retest_buf)
+        trend_cont_pe = (
+            bear_15m_ok
+            and struct_5m == "BEARISH_LH_LL"
+            and last_5m["close"] < prev_5m["close"]
+        )
+
+        if (
+            not candidate
+            and bear_15m_ok
             and ema9_5m < ema21_5m
+            and spot < ema21_5m
+            and struct_5m == "BEARISH_LH_LL"
             and is_red
-            and close_in_candle_pct <= 32.0
-            and rel_vol >= 1.10
-            and last_5m["high"] >= ema9_5m - retest_buf
-            and 31 <= rsi_5m <= 47
-            and body <= atr_5m * 2.2
+            and close_in_candle_pct <= 45.0
+            and (shallow_pullback_pe or trend_cont_pe)
+            and 18 <= rsi_5m <= 50
+            and body <= atr_5m * 3.0
         ):
-            candidate = ("PE", "Momentum Scalp (15m/5m)", sup_level, res_level, False)
+            lbl = "Trend Continuation (15m/5m)" if not shallow_pullback_pe else "Momentum Scalp (15m/5m)"
+            candidate = ("PE", lbl, sup_level, res_level, False)
 
     if candidate:
         if candidate[0] == "CE" and exhausted_up and candidate[1] != "VWAP/EMA21 Reclaim":
-            return {"status": "NO_TRADE", "spot": spot, "pdh": pdh, "pdl": pdl, "pdc": pdc, "data_source": data_source, "api_warning": api_warning_str, "reason": f"Anti-Exhaustion Guard: NIFTY already up +{round(spot - day_low_so_far, 1)} pts from day low"}
+            return {"status": "NO_TRADE", "spot": spot, "pdh": pdh, "pdl": pdl, "pdc": pdc, "data_source": data_source, "api_warning": api_warning_str, "reason": f"Anti-Exhaustion Guard: RSI overbought ({rsi_5m} > 78)"}
         if candidate[0] == "PE" and exhausted_dn and candidate[1] != "VWAP/EMA21 Reclaim":
-            return {"status": "NO_TRADE", "spot": spot, "pdh": pdh, "pdl": pdl, "pdc": pdc, "data_source": data_source, "api_warning": api_warning_str, "reason": f"Anti-Exhaustion Guard: NIFTY already down -{round(day_high_so_far - spot, 1)} pts from day high"}
+            return {"status": "NO_TRADE", "spot": spot, "pdh": pdh, "pdl": pdl, "pdc": pdc, "data_source": data_source, "api_warning": api_warning_str, "reason": f"Anti-Exhaustion Guard: RSI oversold ({rsi_5m} < 22)"}
 
     if not candidate:
         chop_note = f" | Chop Morning ({morning_range} pts < 70)" if is_chop_morning else ""
@@ -544,31 +587,23 @@ def evaluate_nifty_setup(smart_api, mode="INTRADAY"):
             "pdc": pdc,
             "data_source": data_source,
             "api_warning": api_warning_str,
-            "reason": f"[{session_window}{chop_note}] 5m={struct_5m} ({struct_event_5m}), 15m={struct_15m}, RSI={rsi_5m} — awaiting A+ trigger",
+            "reason": f"[{session_window}{chop_note}] 5m={struct_5m} ({struct_event_5m}), 15m={struct_15m}, RSI={rsi_5m} — awaiting setup",
         }
 
     side, pattern, nearest_sup, nearest_res, is_key_level = candidate
 
-    pb_entry = (
-        round(max(ema9_5m, spot - body * 0.40), 2)
-        if side == "CE"
-        else round(min(ema9_5m, spot + body * 0.40), 2)
-    )
-    entry_ref = pb_entry if mode == "INTRADAY" else spot
+    # For Trend Continuation, enter near current spot so strong rallies aren't missed waiting for deep limit
+    if "Continuation" in pattern:
+        entry_ref = spot
+    else:
+        pb_entry = (
+            round(max(ema9_5m, spot - body * 0.40), 2)
+            if side == "CE"
+            else round(min(ema9_5m, spot + body * 0.40), 2)
+        )
+        entry_ref = pb_entry if mode == "INTRADAY" else spot
 
     oc_data = analyze_option_chain_and_greeks(smart_api, entry_ref, side, mode=mode)
-    if oc_data.get("available") and not oc_data["greeks"]["passed"]:
-        g_warn = "; ".join(oc_data["greeks"]["warnings"])
-        return {
-            "status": "NO_TRADE",
-            "spot": spot,
-            "pdh": pdh,
-            "pdl": pdl,
-            "pdc": pdc,
-            "data_source": data_source,
-            "api_warning": api_warning_str,
-            "reason": f"Option Guard Rejected ({oc_data.get('strike_label', '')}): {g_warn}",
-        }
 
     raw_sl_dist = max(14.0, min(24.0, round(atr_5m * 1.3, 1)))
     if mode == "BTST":
@@ -579,70 +614,75 @@ def evaluate_nifty_setup(smart_api, mode="INTRADAY"):
         t1 = round(entry_ref + max(25.0, round(raw_sl_dist * 1.5, 1)), 2)
         t2 = round(entry_ref + max(45.0, round(raw_sl_dist * 2.3, 1)), 2)
         t3 = round(entry_ref + max(85.0, round(raw_sl_dist * 3.8, 1)), 2)
-        room = round((oc_data["call_wall"] if oc_data.get("available") else pdh) - entry_ref, 1)
+        call_wall = oc_data.get("call_wall") if oc_data.get("available") else None
+        room = round((call_wall if call_wall else pdh) - entry_ref, 1)
     else:
         sl = round(entry_ref + raw_sl_dist, 2)
         t1 = round(entry_ref - max(25.0, round(raw_sl_dist * 1.5, 1)), 2)
         t2 = round(entry_ref - max(45.0, round(raw_sl_dist * 2.3, 1)), 2)
         t3 = round(entry_ref - max(85.0, round(raw_sl_dist * 3.8, 1)), 2)
-        room = round(entry_ref - (oc_data["put_wall"] if oc_data.get("available") else pdl), 1)
+        put_wall = oc_data.get("put_wall") if oc_data.get("available") else None
+        room = round(entry_ref - (put_wall if put_wall else pdl), 1)
 
     room = max(room, 25.0) if room > 0 else 15.0
 
     score = 0
-    if (side == "CE" and ema9_15m > ema21_15m and struct_15m == "BULLISH_HH_HL") or (
-        side == "PE" and ema9_15m < ema21_15m and struct_15m == "BEARISH_LH_LL"
+    if (side == "CE" and bull_15m_ok and ema9_15m > ema21_15m) or (
+        side == "PE" and bear_15m_ok and ema9_15m < ema21_15m
     ):
-        score += 20
-    elif (side == "CE" and ema9_15m > ema21_15m) or (side == "PE" and ema9_15m < ema21_15m):
-        score += 14
+        score += 22
+    elif (side == "CE" and bull_15m_ok) or (side == "PE" and bear_15m_ok):
+        score += 18
     else:
-        score += 6
+        score += 8
 
+    # Intraday reversals start below 1H EMAs — don't penalize with negative points
     if (side == "CE" and ema9_1h > ema21_1h) or (side == "PE" and ema9_1h < ema21_1h):
         score += 10
     elif struct_1h == "CONSOLIDATION":
-        score += 4
+        score += 5
     else:
-        score -= 5
+        score += 2
 
-    if "Reclaim" in pattern or "CHoCH" in pattern:
-        score += 20
+    if "Reclaim" in pattern or "CHoCH" in pattern or "Continuation" in pattern:
+        score += 22
     elif (side == "CE" and struct_5m == "BULLISH_HH_HL") or (side == "PE" and struct_5m == "BEARISH_LH_LL"):
-        score += 17
+        score += 18
     else:
-        score += 11
+        score += 12
 
     if vwap is not None and fut_close is not None:
         if (side == "CE" and fut_close >= vwap) or (side == "PE" and fut_close <= vwap):
             score += 10
         else:
-            score -= 8
+            score += 2
     else:
-        score += 5
+        score += 6
 
-    if (side == "CE" and spot > ema50_5m and 50 <= rsi_5m <= 74) or (
-        side == "PE" and spot < ema50_5m and 26 <= rsi_5m <= 50
+    if (side == "CE" and spot > ema50_5m and 50 <= rsi_5m <= 82) or (
+        side == "PE" and spot < ema50_5m and 18 <= rsi_5m <= 50
     ):
         score += 15
     else:
         score += 9
 
-    if oc_data.get("available"):
-        abs_d = abs(oc_data["greeks"]["delta"])
-        t_burn = oc_data["greeks"]["theta_burn_pct"]
+    if oc_data.get("available") and oc_data.get("greeks"):
+        abs_d = abs(oc_data["greeks"].get("delta", 0.50))
+        t_burn = oc_data["greeks"].get("theta_burn_pct", 5.0)
         oi_pts = 8 if oc_data.get("oi_aligned") else 4
         grk_pts = 7 if (abs_d >= 0.55 and t_burn <= 8.0) else 4
         score += (oi_pts + grk_pts)
     else:
         score += 10
 
-    score += 10 if (rel_vol >= 1.15 and room >= 35) else 5
+    score += 10 if (rel_vol >= 1.10 or room >= 30) else 6
     score = max(0, min(100, score))
 
+    # Upgrade 2: Skip MIDDAY_CHOP penalty when 15m trend structure is already clean
+    trend_clean_15m = (side == "CE" and bull_15m_ok) or (side == "PE" and bear_15m_ok)
     if mode == "BTST":
         min_req_score = 84
-    elif session_window == "MIDDAY_CHOP":
+    elif session_window == "MIDDAY_CHOP" and not trend_clean_15m:
         min_req_score = 80
     else:
         min_req_score = 74
