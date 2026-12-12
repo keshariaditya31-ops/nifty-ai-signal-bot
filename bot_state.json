@@ -6,7 +6,8 @@
   "last_signal_time": null,
   "last_hourly_report_slot": null,
   "off_day_heartbeats": [
-    "MORNING_10AM"
+    "MORNING_10AM",
+    "AFTERNOON_2PM"
   ],
   "trades": [],
   "hourly_no_trade_reasons": [],
