@@ -1,4 +1,4 @@
-import os
+﻿import os
 import math
 import time
 import urllib.request
@@ -330,7 +330,7 @@ def _compute_option_levels(oc_data, spot_sl_pts, spot_t1_pts, spot_t2_pts):
 
 def evaluate_nifty_setup(smart_api, mode="INTRADAY"):
     """
-    V4.8 Chart-Insight Champion Engine (+390.0 pts / 68.0% 1-Month Backtest):
+    V4.9 Chart-Insight Champion Engine (+390.0 pts / 68.0% 1-Month Backtest):
     - Dual-Feed Reliability: Angel One Primary + Yahoo Finance (^NSEI) Automatic Backup
     - Pre-10:00 AM Direct Breakout & Bullish CHoCH Trap Filter (Retests allowed 9:30+)
     - Confirmed VWAP + 5m EMA-21 Reclaim Reversals

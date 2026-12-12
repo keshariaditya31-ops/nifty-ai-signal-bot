@@ -1,4 +1,4 @@
-import os
+﻿import os
 import time
 import json
 from datetime import datetime, timezone, timedelta
@@ -95,7 +95,7 @@ def handle_api_health_alert(state, now_ist, health_status, issue_detail="", spot
                 f"✅ <b>BOT PRIMARY DATA RESTORED ({time_str})</b>\n"
                 f"📡 Angel One SmartAPI candle feed is back to normal.\n"
                 f"📊 Current NIFTY Spot: <b>{spot}</b>\n"
-                f"🧠 <b>V4.8 Chart-Insight Engine</b> scanning at full speed."
+                f"🧠 <b>V4.9 Chart-Insight Engine</b> scanning at full speed."
             )
             if send_telegram_message(msg):
                 state["api_health_state"] = "OK"
@@ -145,10 +145,10 @@ def handle_trading_off_day_heartbeat(now_ist, today_str, state):
 
     day_type = "Weekend" if now_ist.weekday() >= 5 else "Market Holiday"
     msg = (
-        f"💓 <b>I'm working, I'm not sleeping!</b>\n"
+        f"💓 <b>You will become Billionaire very soon, Jai Bholenaath</b>\n"
         f"📅 Date: {today_str} ({day_type})\n"
         f"⏰ Slot: <b>{slot_label}</b>\n"
-        f"🛡️ Status: <b>V4.8 Chart-Insight Engine Active & Standby</b>\n"
+        f"🛡️ Status: <b>V4.9 Chart-Insight Engine Active & Standby</b>\n"
         f"🚀 Ready for next live market open (9:00 AM IST)."
     )
     if send_telegram_message(msg):
@@ -217,7 +217,7 @@ def format_v48_signal_alert(setup):
     tier = setup.get("score_tier", "High-Conviction")
     feed_tag = " [Backup Feed]" if setup.get("data_source") == "YAHOO_BACKUP" else ""
 
-    header = f"🚨 <b>NIFTY OPTIONS KING V4.8 — {side} SIGNAL</b>{feed_tag}"
+    header = f"🚨 <b>NIFTY OPTIONS KING V4.9 — {side} SIGNAL</b>{feed_tag}"
     entry_line = f"• <b>Entry Zone:</b> <b>{entry_spot}</b> (Signal Close: {trigger_close})\n"
 
     opt_lvl = setup.get("option_levels")
@@ -272,7 +272,7 @@ def maybe_send_hourly_report(now_ist, state, spot, sl_hits_today):
             lines.append(f"{idx}. <b>{t['strike']}</b> ({t['pattern']}) @ {t['entry']} → {outcome}")
         trades_summary = "\n".join(lines)
         report_msg = (
-            f"📊 <b>V4.8 HOURLY BOT AUDIT ({window_label})</b>\n"
+            f"📊 <b>V4.9 HOURLY BOT AUDIT ({window_label})</b>\n"
             f"📍 Current NIFTY Spot: <b>{spot}</b>\n"
             f"🔢 Trades Given (Last 1 Hr): <b>{len(hour_trades)}</b> | Targets Hit: <b>{perfect_count}</b>\n\n"
             f"{trades_summary}\n\n"
@@ -283,7 +283,7 @@ def maybe_send_hourly_report(now_ist, state, spot, sl_hits_today):
         unique_reasons = list(dict.fromkeys([r.split(": ", 1)[-1] for r in reasons[-8:]]))[:3]
         reason_text = "\n".join([f"• {r}" for r in unique_reasons]) if unique_reasons else "• Awaiting technical setup trigger"
         report_msg = (
-            f"📊 <b>V4.8 HOURLY BOT AUDIT ({window_label})</b>\n"
+            f"📊 <b>V4.9 HOURLY BOT AUDIT ({window_label})</b>\n"
             f"📍 Current NIFTY Spot: <b>{spot}</b>\n"
             f"🔢 Trades Given (Last 1 Hr): <b>0</b>\n\n"
             f"❓ <b>Trade Kyun Nahi Diya:</b>\n"
@@ -300,7 +300,7 @@ def maybe_send_hourly_report(now_ist, state, spot, sl_hits_today):
 def run_single_cloud_check():
     now_ist = datetime.now(IST)
     today_str = now_ist.strftime("%Y-%m-%d")
-    print(f"V4.8 Cloud Scan Started at {today_str} {now_ist.strftime('%H:%M:%S IST')}")
+    print(f"V4.9 Cloud Scan Started at {today_str} {now_ist.strftime('%H:%M:%S IST')}")
 
     state = load_state(today_str)
 
@@ -354,7 +354,7 @@ def run_single_cloud_check():
         )
         phase = "Pre-Market Analysis (Live entries at 9:30 AM)" if current_hhmm < 930 else "Live Market Active"
         morning_msg = (
-            f"👑 <b>GOOD MORNING ADI — NIFTY OPTIONS KING V4.8 LIVE!</b>\n"
+            f"👑 <b>GOOD MORNING ADI — NIFTY OPTIONS KING V4.9 LIVE!</b>\n"
             f"📅 Date: {today_str} | ⏰ {now_ist.strftime('%I:%M %p')} IST\n"
             f"📡 Mode: <b>{phase}</b>{feed_note}\n"
             f"📊 NIFTY Spot: <b>{spot}</b>\n"
@@ -443,7 +443,7 @@ def run_single_cloud_check():
             "sl_hit": False,
         })
         save_state(state)
-        print(f"✅ LIVE V4.8 SIGNAL SENT: {setup['strike']} ({setup['pattern']})")
+        print(f"✅ LIVE V4.9 SIGNAL SENT: {setup['strike']} ({setup['pattern']})")
 
     maybe_send_hourly_report(now_ist, state, spot, sl_hits_today)
 

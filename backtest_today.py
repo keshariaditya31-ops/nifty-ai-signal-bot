@@ -1,4 +1,4 @@
-import os
+﻿import os
 from datetime import datetime, timezone, timedelta
 import strategy_engine as se
 
@@ -56,7 +56,7 @@ def run_today_backtest():
         print(f"❌ No candles found for {TARGET_DATE}. Check date or data feed.")
         return
 
-    print(f"📅 Replaying {len(today_candles)} candles for {TARGET_DATE} (V4.8 Engine)...\n")
+    print(f"📅 Replaying {len(today_candles)} candles for {TARGET_DATE} (V4.9 Engine)...\n")
     print(f"{'TIME (IST)':<10} | {'SPOT':<9} | {'STATUS':<11} | {'DIR':<4} | {'SCORE':<5} | {'SETUP / REASON'}")
     print("-" * 95)
 
