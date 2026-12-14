@@ -145,7 +145,8 @@
     "12:10: [MIDDAY_CHOP] 5m=CONSOLIDATION (NONE), 15m=BEARISH_LH_LL, RSI=33.91 \u2014 awaiting setup",
     "12:15: [MIDDAY_CHOP] 5m=CONSOLIDATION (NONE), 15m=BEARISH_LH_LL, RSI=30.69 \u2014 awaiting setup",
     "12:20: [MIDDAY_CHOP] 5m=CONSOLIDATION (NONE), 15m=BEARISH_LH_LL, RSI=33.11 \u2014 awaiting setup",
-    "12:25: [MIDDAY_CHOP] 5m=CONSOLIDATION (NONE), 15m=BEARISH_LH_LL, RSI=33.95 \u2014 awaiting setup"
+    "12:25: [MIDDAY_CHOP] 5m=CONSOLIDATION (NONE), 15m=BEARISH_LH_LL, RSI=33.95 \u2014 awaiting setup",
+    "12:31: [MIDDAY_CHOP] 5m=CONSOLIDATION (NONE), 15m=BEARISH_LH_LL, RSI=47.88 \u2014 awaiting setup"
   ],
   "api_health_state": "OK",
   "last_api_issue": "",
