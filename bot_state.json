@@ -3,7 +3,7 @@
   "morning_alert_sent": true,
   "btst_checked": false,
   "macro_events": [],
-  "last_signal_time": "2026-12-14T10:20:48.438875+05:30",
+  "last_signal_time": "2026-12-14T10:31:15.754321+05:30",
   "last_hourly_report_slot": "10:00",
   "off_day_heartbeats": [],
   "trades": [
@@ -64,6 +64,20 @@
       "t3": 26022.49,
       "sl_hit": true,
       "sl_hit_time": "2026-12-14T10:25:45.689636+05:30"
+    },
+    {
+      "time": "10:31",
+      "hour": 10,
+      "mode": "INTRADAY",
+      "side": "CE",
+      "pattern": "Momentum Scalp (15m/5m)",
+      "strike": "25900 CE",
+      "entry": 25934.94,
+      "sl": 25910.94,
+      "t1": 25970.94,
+      "t2": 25990.14,
+      "t3": 26026.14,
+      "sl_hit": false
     }
   ],
   "hourly_no_trade_reasons": [
