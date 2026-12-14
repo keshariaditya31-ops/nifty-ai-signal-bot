@@ -198,7 +198,9 @@
       "sl_hit": false
     }
   ],
-  "hourly_no_trade_reasons": [],
+  "hourly_no_trade_reasons": [
+    "14:05: [AFTERNOON_TREND] 5m=CONSOLIDATION (NONE), 15m=CONSOLIDATION, RSI=50.59 \u2014 awaiting setup"
+  ],
   "api_health_state": "OK",
   "last_api_issue": "",
   "notified_blockers": []
