@@ -62,12 +62,14 @@
       "t1": 25967.29,
       "t2": 25986.49,
       "t3": 26022.49,
-      "sl_hit": false
+      "sl_hit": true,
+      "sl_hit_time": "2026-12-14T10:25:45.689636+05:30"
     }
   ],
   "hourly_no_trade_reasons": [
     "10:05: [MORNING_TREND] 5m=BEARISH_LH_LL (NONE), 15m=BULLISH_HH_HL, RSI=47.72 \u2014 awaiting setup",
-    "10:15: [MORNING_TREND] 5m=BEARISH_LH_LL (NONE), 15m=BULLISH_HH_HL, RSI=52.59 \u2014 awaiting setup"
+    "10:15: [MORNING_TREND] 5m=BEARISH_LH_LL (NONE), 15m=BULLISH_HH_HL, RSI=52.59 \u2014 awaiting setup",
+    "10:25: [MORNING_TREND] 5m=BEARISH_LH_LL (NONE), 15m=BULLISH_HH_HL, RSI=48.47 \u2014 awaiting setup"
   ],
   "api_health_state": "OK",
   "last_api_issue": "",
