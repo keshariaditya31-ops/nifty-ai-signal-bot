@@ -141,7 +141,8 @@
     }
   ],
   "hourly_no_trade_reasons": [
-    "12:05: [MIDDAY_CHOP] 5m=CONSOLIDATION (NONE), 15m=BEARISH_LH_LL, RSI=36.96 \u2014 awaiting setup"
+    "12:05: [MIDDAY_CHOP] 5m=CONSOLIDATION (NONE), 15m=BEARISH_LH_LL, RSI=36.96 \u2014 awaiting setup",
+    "12:10: [MIDDAY_CHOP] 5m=CONSOLIDATION (NONE), 15m=BEARISH_LH_LL, RSI=33.91 \u2014 awaiting setup"
   ],
   "api_health_state": "OK",
   "last_api_issue": "",
