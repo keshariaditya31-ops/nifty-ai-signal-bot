@@ -3,10 +3,25 @@
   "morning_alert_sent": true,
   "btst_checked": false,
   "macro_events": [],
-  "last_signal_time": null,
+  "last_signal_time": "2026-12-14T09:35:35.778408+05:30",
   "last_hourly_report_slot": null,
   "off_day_heartbeats": [],
-  "trades": [],
+  "trades": [
+    {
+      "time": "09:35",
+      "hour": 9,
+      "mode": "INTRADAY",
+      "side": "CE",
+      "pattern": "Momentum Scalp (15m/5m)",
+      "strike": "25900 CE",
+      "entry": 25930.29,
+      "sl": 25906.29,
+      "t1": 25966.29,
+      "t2": 25985.49,
+      "t3": 26021.49,
+      "sl_hit": false
+    }
+  ],
   "hourly_no_trade_reasons": [
     "09:25: [OPENING_VOLATILITY] Fresh intraday entries restricted to 9:30 AM \u2013 2:30 PM IST",
     "09:31: [MORNING_TREND] 5m=BULLISH_HH_HL (NONE), 15m=BULLISH_HH_HL, RSI=54.98 \u2014 awaiting setup"
