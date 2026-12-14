@@ -34,7 +34,8 @@
       "t1": 25959.73,
       "t2": 25978.93,
       "t3": 26014.93,
-      "sl_hit": false
+      "sl_hit": true,
+      "sl_hit_time": "2026-12-14T10:45:47.090331+05:30"
     },
     {
       "time": "10:10",
@@ -86,7 +87,8 @@
     "10:15: [MORNING_TREND] 5m=BEARISH_LH_LL (NONE), 15m=BULLISH_HH_HL, RSI=52.59 \u2014 awaiting setup",
     "10:25: [MORNING_TREND] 5m=BEARISH_LH_LL (NONE), 15m=BULLISH_HH_HL, RSI=48.47 \u2014 awaiting setup",
     "10:35: [MORNING_TREND] 5m=CONSOLIDATION (NONE), 15m=CONSOLIDATION, RSI=52.2 \u2014 awaiting setup",
-    "10:40: [MORNING_TREND] 5m=BULLISH_HH_HL (NONE), 15m=CONSOLIDATION, RSI=49.17 \u2014 awaiting setup"
+    "10:40: [MORNING_TREND] 5m=BULLISH_HH_HL (NONE), 15m=CONSOLIDATION, RSI=49.17 \u2014 awaiting setup",
+    "10:45: [MORNING_TREND] 5m=BEARISH_LH_LL (CHoCH_BEARISH), 15m=CONSOLIDATION, RSI=45.47 \u2014 awaiting setup"
   ],
   "api_health_state": "OK",
   "last_api_issue": "",
