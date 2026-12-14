@@ -4,7 +4,7 @@
   "btst_checked": false,
   "macro_events": [],
   "last_signal_time": "2026-12-14T11:50:49.409903+05:30",
-  "last_hourly_report_slot": "11:00",
+  "last_hourly_report_slot": "12:00",
   "off_day_heartbeats": [],
   "trades": [
     {
@@ -122,7 +122,8 @@
       "t1": 25934.37,
       "t2": 25953.57,
       "t3": 25989.57,
-      "sl_hit": false
+      "sl_hit": true,
+      "sl_hit_time": "2026-12-14T12:01:04.005084+05:30"
     },
     {
       "time": "11:50",
@@ -139,15 +140,7 @@
       "sl_hit": false
     }
   ],
-  "hourly_no_trade_reasons": [
-    "11:05: [MORNING_TREND] 5m=BULLISH_HH_HL (NONE), 15m=BEARISH_LH_LL, RSI=47.52 \u2014 awaiting setup",
-    "11:10: [MORNING_TREND] 5m=CONSOLIDATION (NONE), 15m=BEARISH_LH_LL, RSI=49.99 \u2014 awaiting setup",
-    "11:15: [MORNING_TREND] Key Level Breakdown (PE) scored 65/100 (needs >=74)",
-    "11:25: [MORNING_TREND] 5m=BEARISH_LH_LL (NONE), 15m=BEARISH_LH_LL, RSI=44.88 \u2014 awaiting setup",
-    "11:31: [MORNING_TREND] 5m=CONSOLIDATION (NONE), 15m=BEARISH_LH_LL, RSI=44.03 \u2014 awaiting setup",
-    "11:40: [MORNING_TREND] 5m=BEARISH_LH_LL (NONE), 15m=BEARISH_LH_LL, RSI=46.57 \u2014 awaiting setup",
-    "11:55: [MIDDAY_CHOP] 5m=BEARISH_LH_LL (NONE), 15m=BEARISH_LH_LL, RSI=44.9 \u2014 awaiting setup"
-  ],
+  "hourly_no_trade_reasons": [],
   "api_health_state": "OK",
   "last_api_issue": "",
   "notified_blockers": []
