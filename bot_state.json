@@ -4,7 +4,7 @@
   "btst_checked": false,
   "macro_events": [],
   "last_signal_time": "2026-12-14T14:15:48.338364+05:30",
-  "last_hourly_report_slot": "14:00",
+  "last_hourly_report_slot": "15:00",
   "off_day_heartbeats": [],
   "trades": [
     {
@@ -213,18 +213,7 @@
       "sl_hit_time": "2026-12-14T14:45:54.085736+05:30"
     }
   ],
-  "hourly_no_trade_reasons": [
-    "14:05: [AFTERNOON_TREND] 5m=CONSOLIDATION (NONE), 15m=CONSOLIDATION, RSI=50.59 \u2014 awaiting setup",
-    "14:10: [AFTERNOON_TREND] 5m=BULLISH_HH_HL (NONE), 15m=CONSOLIDATION, RSI=47.36 \u2014 awaiting setup",
-    "14:20: [AFTERNOON_TREND] 5m=BULLISH_HH_HL (NONE), 15m=CONSOLIDATION, RSI=43.42 \u2014 awaiting setup",
-    "14:25: [AFTERNOON_TREND] 5m=BULLISH_HH_HL (NONE), 15m=CONSOLIDATION, RSI=45.12 \u2014 awaiting setup",
-    "14:31: [LATE_SESSION_LOCKED] Fresh intraday entries restricted to 9:30 AM \u2013 2:30 PM IST",
-    "14:35: [LATE_SESSION_LOCKED] Fresh intraday entries restricted to 9:30 AM \u2013 2:30 PM IST",
-    "14:40: [LATE_SESSION_LOCKED] Fresh intraday entries restricted to 9:30 AM \u2013 2:30 PM IST",
-    "14:45: [LATE_SESSION_LOCKED] Fresh intraday entries restricted to 9:30 AM \u2013 2:30 PM IST",
-    "14:50: [LATE_SESSION_LOCKED] Fresh intraday entries restricted to 9:30 AM \u2013 2:30 PM IST",
-    "14:55: [LATE_SESSION_LOCKED] Fresh intraday entries restricted to 9:30 AM \u2013 2:30 PM IST"
-  ],
+  "hourly_no_trade_reasons": [],
   "api_health_state": "OK",
   "last_api_issue": "",
   "notified_blockers": []
