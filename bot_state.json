@@ -3,7 +3,7 @@
   "morning_alert_sent": true,
   "btst_checked": false,
   "macro_events": [],
-  "last_signal_time": "2026-12-14T11:35:35.601933+05:30",
+  "last_signal_time": "2026-12-14T11:45:46.378101+05:30",
   "last_hourly_report_slot": "11:00",
   "off_day_heartbeats": [],
   "trades": [
@@ -108,6 +108,20 @@
       "t1": 25846.11,
       "t2": 25826.91,
       "t3": 25790.91,
+      "sl_hit": false
+    },
+    {
+      "time": "11:45",
+      "hour": 11,
+      "mode": "INTRADAY",
+      "side": "CE",
+      "pattern": "CHoCH Bullish Reversal",
+      "strike": "25850 CE",
+      "entry": 25898.37,
+      "sl": 25874.37,
+      "t1": 25934.37,
+      "t2": 25953.57,
+      "t3": 25989.57,
       "sl_hit": false
     }
   ],
