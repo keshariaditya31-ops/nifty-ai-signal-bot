@@ -4,7 +4,7 @@
   "btst_checked": false,
   "macro_events": [],
   "last_signal_time": "2026-12-14T10:31:15.754321+05:30",
-  "last_hourly_report_slot": "10:00",
+  "last_hourly_report_slot": "11:00",
   "off_day_heartbeats": [],
   "trades": [
     {
@@ -83,16 +83,7 @@
       "sl_hit_time": "2026-12-14T10:40:46.643658+05:30"
     }
   ],
-  "hourly_no_trade_reasons": [
-    "10:05: [MORNING_TREND] 5m=BEARISH_LH_LL (NONE), 15m=BULLISH_HH_HL, RSI=47.72 \u2014 awaiting setup",
-    "10:15: [MORNING_TREND] 5m=BEARISH_LH_LL (NONE), 15m=BULLISH_HH_HL, RSI=52.59 \u2014 awaiting setup",
-    "10:25: [MORNING_TREND] 5m=BEARISH_LH_LL (NONE), 15m=BULLISH_HH_HL, RSI=48.47 \u2014 awaiting setup",
-    "10:35: [MORNING_TREND] 5m=CONSOLIDATION (NONE), 15m=CONSOLIDATION, RSI=52.2 \u2014 awaiting setup",
-    "10:40: [MORNING_TREND] 5m=BULLISH_HH_HL (NONE), 15m=CONSOLIDATION, RSI=49.17 \u2014 awaiting setup",
-    "10:45: [MORNING_TREND] 5m=BEARISH_LH_LL (CHoCH_BEARISH), 15m=CONSOLIDATION, RSI=45.47 \u2014 awaiting setup",
-    "10:50: [MORNING_TREND] 5m=BULLISH_HH_HL (NONE), 15m=BEARISH_LH_LL, RSI=44.04 \u2014 awaiting setup",
-    "10:55: [MORNING_TREND] 5m=BULLISH_HH_HL (NONE), 15m=BEARISH_LH_LL, RSI=41.07 \u2014 awaiting setup"
-  ],
+  "hourly_no_trade_reasons": [],
   "api_health_state": "OK",
   "last_api_issue": "",
   "notified_blockers": []
