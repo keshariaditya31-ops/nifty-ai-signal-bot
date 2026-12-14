@@ -3,7 +3,7 @@
   "morning_alert_sent": true,
   "btst_checked": false,
   "macro_events": [],
-  "last_signal_time": "2026-12-14T11:45:46.378101+05:30",
+  "last_signal_time": "2026-12-14T11:50:49.409903+05:30",
   "last_hourly_report_slot": "11:00",
   "off_day_heartbeats": [],
   "trades": [
@@ -122,6 +122,20 @@
       "t1": 25934.37,
       "t2": 25953.57,
       "t3": 25989.57,
+      "sl_hit": false
+    },
+    {
+      "time": "11:50",
+      "hour": 11,
+      "mode": "INTRADAY",
+      "side": "PE",
+      "pattern": "Key Level Breakdown",
+      "strike": "25950 PE",
+      "entry": 25885.26,
+      "sl": 25909.26,
+      "t1": 25849.26,
+      "t2": 25830.06,
+      "t3": 25794.06,
       "sl_hit": false
     }
   ],
