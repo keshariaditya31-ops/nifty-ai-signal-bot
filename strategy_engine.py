@@ -591,19 +591,52 @@ def evaluate_nifty_setup(smart_api, mode="INTRADAY"):
         }
 
     side, pattern, nearest_sup, nearest_res, is_key_level = candidate
-    # --- HYBRID V5.0 TIER FILTER (Tier-1 Mode B + Tier-2 Non-Midday Trend) ---
+    # --- HYBRID V5.1 SMART ADAPTIVE TIER FILTER ---
     pat_upper = pattern.upper()
     is_tier1_hc = any(tag in pat_upper for tag in ("CHOCH", "BOS", "KEY LEVEL", "RETEST"))
-    is_tier2_trend = (
-        ("TREND CONTINUATION" in pat_upper)
+
+    # Rule 1 & 2: Allow Momentum Scalp & VWAP/EMA21 Reclaim (V4.9 Champion setups)
+    is_v49_core = (
+        (("MOMENTUM SCALP" in pat_upper) or ("RECLAIM" in pat_upper))
         and (session_window != "MIDDAY_CHOP")
         and (struct_15m != "CONSOLIDATION")
     )
+    # Rule 3 & 4: Conditional Trend Continuation during MIDDAY_CHOP and 15m CONSOLIDATION
+    is_trend_cont = ("TREND CONTINUATION" in pat_upper)
+    strong_candle = (close_in_candle_pct >= 65.0) if side == "CE" else (close_in_candle_pct <= 35.0)
+    vol_above_avg = (vwap is None or rel_vol >= 1.05)
+    vwap_side_ok = vwap_bull_ok if side == "CE" else vwap_bear_ok
+    outside_consolidation_range = (
+        (last_5m["close"] > swing_high and 55.0 <= rsi_5m <= 80.0)
+        if side == "CE"
+        else (last_5m["close"] < swing_low and 20.0 <= rsi_5m <= 45.0)
+    )
+
+    midday_cont_ok = (
+        session_window != "MIDDAY_CHOP"
+        or (
+            ((side == "CE" and bull_15m_ok and struct_5m == "BULLISH_HH_HL") or (side == "PE" and bear_15m_ok and struct_5m == "BEARISH_LH_LL"))
+            and strong_candle
+            and vol_above_avg
+            and vwap_side_ok
+        )
+    )
+
+    consol_cont_ok = (
+        struct_15m != "CONSOLIDATION"
+        or (
+            ((side == "CE" and ema9_15m > ema21_15m and struct_5m == "BULLISH_HH_HL") or (side == "PE" and ema9_15m < ema21_15m and struct_5m == "BEARISH_LH_LL"))
+            and outside_consolidation_range
+        )
+    )
+
+    is_tier2_hybrid = is_v49_core or (is_trend_cont and midday_cont_ok and consol_cont_ok)
+    needs_strict_78 = is_trend_cont and (session_window == "MIDDAY_CHOP" or struct_15m == "CONSOLIDATION")
 
     if is_tier1_hc:
         pattern = f"⭐ TIER-1 (MODE B): {pattern}"
-    elif is_tier2_trend:
-        pattern = f"⚡ TIER-2 (HYBRID): {pattern}"
+    elif is_tier2_hybrid:
+        pattern = f"⚡ TIER-2 (V5.1): {pattern}"
     else:
         return {
             "status": "NO_TRADE",
@@ -613,8 +646,9 @@ def evaluate_nifty_setup(smart_api, mode="INTRADAY"):
             "pdc": pdc,
             "data_source": data_source,
             "api_warning": api_warning_str,
-            "reason": f"[{session_window}] Filtered low-edge setup: {pattern} (15m={struct_15m})",
+            "reason": f"[{session_window}] Conditional filter blocked: {pattern} (15m={struct_15m}, 5m={struct_5m}, RSI={rsi_5m})",
         }
+
     # For Trend Continuation, enter near current spot so strong rallies aren't missed waiting for deep limit
     if "Continuation" in pattern:
         entry_ref = spot
@@ -701,17 +735,16 @@ def evaluate_nifty_setup(smart_api, mode="INTRADAY"):
     score += 10 if (rel_vol >= 1.10 or room >= 30) else 6
     score = max(0, min(100, score))
 
-    # Upgrade 2: Skip MIDDAY_CHOP penalty when 15m trend structure is already clean
     trend_clean_15m = (side == "CE" and bull_15m_ok) or (side == "PE" and bear_15m_ok)
     if mode == "BTST":
         min_req_score = 84
+    elif needs_strict_78:
+        min_req_score = 78
     elif session_window == "MIDDAY_CHOP" and not trend_clean_15m:
         min_req_score = 80
     else:
         min_req_score = 74
-
     tier = "Institutional A+" if score >= 82 else "High-Conviction"
-
     if score < min_req_score:
         return {
             "status": "NO_TRADE",
