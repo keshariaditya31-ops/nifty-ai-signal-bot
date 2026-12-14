@@ -209,7 +209,8 @@
       "t1": 25801.82,
       "t2": 25782.62,
       "t3": 25746.62,
-      "sl_hit": false
+      "sl_hit": true,
+      "sl_hit_time": "2026-12-14T14:45:54.085736+05:30"
     }
   ],
   "hourly_no_trade_reasons": [
@@ -219,7 +220,8 @@
     "14:25: [AFTERNOON_TREND] 5m=BULLISH_HH_HL (NONE), 15m=CONSOLIDATION, RSI=45.12 \u2014 awaiting setup",
     "14:31: [LATE_SESSION_LOCKED] Fresh intraday entries restricted to 9:30 AM \u2013 2:30 PM IST",
     "14:35: [LATE_SESSION_LOCKED] Fresh intraday entries restricted to 9:30 AM \u2013 2:30 PM IST",
-    "14:40: [LATE_SESSION_LOCKED] Fresh intraday entries restricted to 9:30 AM \u2013 2:30 PM IST"
+    "14:40: [LATE_SESSION_LOCKED] Fresh intraday entries restricted to 9:30 AM \u2013 2:30 PM IST",
+    "14:45: [LATE_SESSION_LOCKED] Fresh intraday entries restricted to 9:30 AM \u2013 2:30 PM IST"
   ],
   "api_health_state": "OK",
   "last_api_issue": "",
