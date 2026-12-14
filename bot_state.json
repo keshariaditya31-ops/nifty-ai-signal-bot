@@ -100,7 +100,8 @@
   "hourly_no_trade_reasons": [
     "11:05: [MORNING_TREND] 5m=BULLISH_HH_HL (NONE), 15m=BEARISH_LH_LL, RSI=47.52 \u2014 awaiting setup",
     "11:10: [MORNING_TREND] 5m=CONSOLIDATION (NONE), 15m=BEARISH_LH_LL, RSI=49.99 \u2014 awaiting setup",
-    "11:15: [MORNING_TREND] Key Level Breakdown (PE) scored 65/100 (needs >=74)"
+    "11:15: [MORNING_TREND] Key Level Breakdown (PE) scored 65/100 (needs >=74)",
+    "11:25: [MORNING_TREND] 5m=BEARISH_LH_LL (NONE), 15m=BEARISH_LH_LL, RSI=44.88 \u2014 awaiting setup"
   ],
   "api_health_state": "OK",
   "last_api_issue": "",
