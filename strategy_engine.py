@@ -591,7 +591,30 @@ def evaluate_nifty_setup(smart_api, mode="INTRADAY"):
         }
 
     side, pattern, nearest_sup, nearest_res, is_key_level = candidate
+    # --- HYBRID V5.0 TIER FILTER (Tier-1 Mode B + Tier-2 Non-Midday Trend) ---
+    pat_upper = pattern.upper()
+    is_tier1_hc = any(tag in pat_upper for tag in ("CHOCH", "BOS", "KEY LEVEL", "RETEST"))
+    is_tier2_trend = (
+        ("TREND CONTINUATION" in pat_upper)
+        and (session_window != "MIDDAY_CHOP")
+        and (struct_15m != "CONSOLIDATION")
+    )
 
+    if is_tier1_hc:
+        pattern = f"⭐ TIER-1 (MODE B): {pattern}"
+    elif is_tier2_trend:
+        pattern = f"⚡ TIER-2 (HYBRID): {pattern}"
+    else:
+        return {
+            "status": "NO_TRADE",
+            "spot": spot,
+            "pdh": pdh,
+            "pdl": pdl,
+            "pdc": pdc,
+            "data_source": data_source,
+            "api_warning": api_warning_str,
+            "reason": f"[{session_window}] Filtered low-edge setup: {pattern} (15m={struct_15m})",
+        }
     # For Trend Continuation, enter near current spot so strong rallies aren't missed waiting for deep limit
     if "Continuation" in pattern:
         entry_ref = spot
