@@ -104,7 +104,8 @@
       "t1": 26003.88,
       "t2": 26023.08,
       "t3": 26059.08,
-      "sl_hit": false
+      "sl_hit": true,
+      "sl_hit_time": "2026-12-15T14:15:45.819295+05:30"
     },
     {
       "time": "13:45",
@@ -123,7 +124,8 @@
   ],
   "hourly_no_trade_reasons": [
     "14:05: [AFTERNOON_TREND] 5m=BEARISH_LH_LL (NONE), 15m=CONSOLIDATION, RSI=53.23 \u2014 awaiting setup",
-    "14:10: [AFTERNOON_TREND] Conditional filter blocked: Momentum Scalp (15m/5m) (15m=CONSOLIDATION, 5m=BEARISH_LH_LL, RSI=55.22)"
+    "14:10: [AFTERNOON_TREND] Conditional filter blocked: Momentum Scalp (15m/5m) (15m=CONSOLIDATION, 5m=BEARISH_LH_LL, RSI=55.22)",
+    "14:15: [AFTERNOON_TREND] 5m=BEARISH_LH_LL (BOS_BEARISH), 15m=CONSOLIDATION, RSI=48.1 \u2014 awaiting setup"
   ],
   "api_health_state": "OK",
   "last_api_issue": "",
