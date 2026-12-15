@@ -16,7 +16,7 @@
       "impact": "High"
     }
   ],
-  "last_signal_time": "2026-12-15T10:55:35.324476+05:30",
+  "last_signal_time": "2026-12-15T11:25:35.883341+05:30",
   "last_hourly_report_slot": "11:00",
   "off_day_heartbeats": [],
   "trades": [
@@ -49,6 +49,20 @@
       "t3": 25976.71,
       "sl_hit": true,
       "sl_hit_time": "2026-12-15T11:01:07.462260+05:30"
+    },
+    {
+      "time": "11:25",
+      "hour": 11,
+      "mode": "INTRADAY",
+      "side": "CE",
+      "pattern": "\u26a1 TIER-2 (V5.1): Momentum Scalp (15m/5m)",
+      "strike": "25850 CE",
+      "entry": 25891.88,
+      "sl": 25867.88,
+      "t1": 25927.88,
+      "t2": 25947.08,
+      "t3": 25983.08,
+      "sl_hit": false
     }
   ],
   "hourly_no_trade_reasons": [
