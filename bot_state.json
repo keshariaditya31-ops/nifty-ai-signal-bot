@@ -125,7 +125,8 @@
   "hourly_no_trade_reasons": [
     "14:05: [AFTERNOON_TREND] 5m=BEARISH_LH_LL (NONE), 15m=CONSOLIDATION, RSI=53.23 \u2014 awaiting setup",
     "14:10: [AFTERNOON_TREND] Conditional filter blocked: Momentum Scalp (15m/5m) (15m=CONSOLIDATION, 5m=BEARISH_LH_LL, RSI=55.22)",
-    "14:15: [AFTERNOON_TREND] 5m=BEARISH_LH_LL (BOS_BEARISH), 15m=CONSOLIDATION, RSI=48.1 \u2014 awaiting setup"
+    "14:15: [AFTERNOON_TREND] 5m=BEARISH_LH_LL (BOS_BEARISH), 15m=CONSOLIDATION, RSI=48.1 \u2014 awaiting setup",
+    "14:20: [AFTERNOON_TREND] 5m=BEARISH_LH_LL (NONE), 15m=CONSOLIDATION, RSI=47.0 \u2014 awaiting setup"
   ],
   "api_health_state": "OK",
   "last_api_issue": "",
