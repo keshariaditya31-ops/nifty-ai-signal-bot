@@ -8,12 +8,7 @@ from macro_filter import get_todays_macro_events, check_macro_blackout
 
 STATE_FILE = "bot_state.json"
 IST = timezone(timedelta(hours=5, minutes=30))
-
-# Step 1: Daily Trade Limit & Cooldowns Removed
-MAX_SIGNALS_PER_DAY = 999
-MAX_SL_PER_DAY = 999
-GENERAL_COOLDOWN_SEC = 0
-SAME_SIDE_SL_COOLDOWN_SEC = 0
+BOT_VERSION = "V7.7"
 
 # NSE Market Holidays (YYYY-MM-DD) — weekends (Sat/Sun) are automatically detected
 MARKET_HOLIDAYS = {
@@ -44,11 +39,13 @@ def load_state(today_str):
                 data.setdefault("api_health_state", "OK")
                 data.setdefault("last_api_issue", "")
                 data.setdefault("notified_blockers", [])
+                data.setdefault("v77_state", {})
                 return data
         except Exception:
             pass
     return {
         "date": today_str,
+        "engine_version": BOT_VERSION,
         "morning_alert_sent": False,
         "btst_checked": False,
         "macro_events": None,
@@ -60,10 +57,12 @@ def load_state(today_str):
         "api_health_state": "OK",
         "last_api_issue": "",
         "notified_blockers": [],
+        "v77_state": {},
     }
 
 
 def save_state(state):
+    state["engine_version"] = BOT_VERSION
     with open(STATE_FILE, "w", encoding="utf-8") as f:
         json.dump(state, f, indent=2)
 
@@ -78,7 +77,7 @@ def notify_instant_blocker(state, now_ist, blocker_key, title, detail, spot=0):
         f"🔔 <b>INSTANT BOT BLOCKER ALERT ({time_str})</b>\n"
         f"⚠️ <b>Status:</b> {title}\n"
         f"📌 <b>Reason:</b> {detail}{spot_line}\n"
-        f"🛡️ <i>Bot is active and will resume signals automatically once cleared.</i>"
+        f"🛡️ <i>{BOT_VERSION} Engine active and will resume signals automatically once cleared.</i>"
     )
     if send_telegram_message(msg):
         notified.append(blocker_key)
@@ -95,7 +94,7 @@ def handle_api_health_alert(state, now_ist, health_status, issue_detail="", spot
                 f"✅ <b>BOT PRIMARY DATA RESTORED ({time_str})</b>\n"
                 f"📡 Angel One SmartAPI candle feed is back to normal.\n"
                 f"📊 Current NIFTY Spot: <b>{spot}</b>\n"
-                f"🧠 <b>V4.9 Chart-Insight Engine</b> scanning at full speed."
+                f"🧠 <b>{BOT_VERSION} Sweep & Reclaim Engine</b> scanning at full speed."
             )
             if send_telegram_message(msg):
                 state["api_health_state"] = "OK"
@@ -109,7 +108,7 @@ def handle_api_health_alert(state, now_ist, health_status, issue_detail="", spot
                 f"⚠️ <b>INSTANT API HEALTH NOTICE ({time_str})</b>\n"
                 f"🔌 <b>Issue:</b> {issue_detail or 'Angel One candle throttle detected'}\n"
                 f"🛡️ <b>Auto-Failover Active:</b> Switched to <b>Yahoo Finance (^NSEI) Backup Feed</b>.\n"
-                f"📊 Live NIFTY Spot: <b>{spot}</b> — Scans continuing with zero downtime!"
+                f"📊 Live NIFTY Spot: <b>{spot}</b> — {BOT_VERSION} scans continuing with zero downtime!"
             )
         else:
             msg = (
@@ -140,7 +139,7 @@ def handle_trading_off_day_heartbeat(now_ist, today_str, state):
         slot_label = "Evening Check (6:00 PM)"
 
     if not slot or slot in sent_slots:
-        print(f"Trading Off Day ({today_str}) — Heartbeat standby ({now_ist.strftime('%H:%M IST')}).")
+        print(f"Trading Off Day ({today_str}) — {BOT_VERSION} Heartbeat standby ({now_ist.strftime('%H:%M IST')}).")
         return
 
     day_type = "Weekend" if now_ist.weekday() >= 5 else "Market Holiday"
@@ -148,7 +147,7 @@ def handle_trading_off_day_heartbeat(now_ist, today_str, state):
         f"💓 <b>You will become Billionaire very soon, Jai Bholenaath</b>\n"
         f"📅 Date: {today_str} ({day_type})\n"
         f"⏰ Slot: <b>{slot_label}</b>\n"
-        f"🛡️ Status: <b>V4.9 Chart-Insight Engine Active & Standby</b>\n"
+        f"🛡️ Status: <b>{BOT_VERSION} Sweep & Reclaim Engine Active & Standby</b>\n"
         f"🚀 Ready for next live market open (9:00 AM IST)."
     )
     if send_telegram_message(msg):
@@ -163,25 +162,20 @@ def evaluate_trade_outcome(trade, current_spot):
     sl = trade["sl"]
     t1 = trade["t1"]
     t2 = trade["t2"]
-    t3 = trade["t3"]
 
     if side == "CE":
-        if current_spot >= t3:
-            return "✅ T3 Runner Hit (1:4)"
         if current_spot >= t2:
             return "✅ T2 Hit"
         if current_spot >= t1:
-            return "✅ T1 Hit"
+            return "✅ T1 Hit (Trail Cost)"
         if current_spot <= sl:
             return "❌ SL Hit"
         return f"⏳ Running ({round(current_spot - entry, 1):+} pts)"
     else:
-        if current_spot <= t3:
-            return "✅ T3 Runner Hit (1:4)"
         if current_spot <= t2:
             return "✅ T2 Hit"
         if current_spot <= t1:
-            return "✅ T1 Hit"
+            return "✅ T1 Hit (Trail Cost)"
         if current_spot >= sl:
             return "❌ SL Hit"
         return f"⏳ Running ({round(entry - current_spot, 1):+} pts)"
@@ -201,24 +195,25 @@ def count_sl_hits_today(trades, current_spot, now_ist):
     return sl_count
 
 
-def format_v48_signal_alert(setup):
+def format_v77_signal_alert(setup):
     side = setup["side"]
     pattern = setup["pattern"]
-    session_win = setup.get("session_window", "INTRADAY")
+    regime = setup.get("session_window", "INTRADAY")
     strike = setup["strike"]
     entry_spot = setup["spot"]
-    trigger_close = setup.get("trigger_close", entry_spot)
+    max_chase = setup.get("max_chase", entry_spot)
+    valid_sec = setup.get("valid_until_sec", 150)
     sl = setup["sl"]
     sl_pts = setup["sl_points"]
     t1 = setup["target_1"]
     t2 = setup["target_2"]
-    t3 = setup["target_3"]
     score = setup["score"]
     tier = setup.get("score_tier", "High-Conviction")
+    rec_lots = setup.get("rec_lots", 1)
+    exp_tag = " [EXPIRY]" if setup.get("is_expiry") else ""
     feed_tag = " [Backup Feed]" if setup.get("data_source") == "YAHOO_BACKUP" else ""
 
-    header = f"🚨 <b>NIFTY OPTIONS KING V4.9 — {side} SIGNAL</b>{feed_tag}"
-    entry_line = f"• <b>Entry Zone:</b> <b>{entry_spot}</b> (Signal Close: {trigger_close})\n"
+    header = f"🚨 <b>NIFTY OPTIONS KING {BOT_VERSION} — {side} SIGNAL</b>{exp_tag}{feed_tag}"
 
     opt_lvl = setup.get("option_levels")
     oc = setup.get("option_chain")
@@ -228,22 +223,21 @@ def format_v48_signal_alert(setup):
         greeks_block = (
             f"\n💎 <b>Option Contract ({opt_lvl['symbol']} | Exp: {opt_lvl['expiry']}):</b>\n"
             f"• <b>Option LTP Entry:</b> ₹{opt_lvl['entry']} | <b>SL:</b> ₹{opt_lvl['sl']} | <b>T1:</b> ₹{opt_lvl['t1']} | <b>T2:</b> ₹{opt_lvl['t2']}\n"
-            f"• <b>Info (No-Block):</b> Delta {g.get('delta', 'N/A')} | IV {oc.get('iv', 'N/A')}% | PCR {oc.get('pcr', 'N/A')}\n"
+            f"• <b>Greeks & OI:</b> Delta {g.get('delta', 'N/A')} | IV {oc.get('iv', 'N/A')}% | PCR {oc.get('pcr', 'N/A')}\n"
         )
 
     return (
         f"{header}\n"
         f"━━━━━━━━━━━━━━━━━━━━\n"
-        f"• <b>Setup:</b> {pattern} [{session_win}]\n"
-        f"{entry_line}"
-        f"• <b>Strike Suggestion:</b> {strike}\n"
+        f"• <b>Setup:</b> {pattern}\n"
+        f"• <b>Regime:</b> {regime} | <b>Score:</b> {score}/100 ({tier})\n"
+        f"• <b>Spot Entry:</b> <b>{entry_spot}</b> (Max Chase: <b>{max_chase}</b> | Valid: {valid_sec}s)\n"
+        f"• <b>Strike Suggestion:</b> <b>{strike}</b> | <b>Rec. Lots:</b> {rec_lots} (₹2k Risk Cap)\n"
         f"• <b>Spot Stop Loss:</b> {sl} (-{sl_pts} pts)\n"
-        f"• <b>Spot Target 1:</b> {t1} (Book 50%)\n"
-        f"• <b>Spot Target 2:</b> {t2} (Trail SL to Cost)\n"
-        f"• <b>Spot Target 3:</b> {t3} (1:4 Runner)\n"
-        f"• <b>Engine Score:</b> {score}/100 ({tier})\n"
+        f"• <b>Spot Target 1:</b> {t1} (Book 65% + Trail SL to Cost)\n"
+        f"• <b>Spot Target 2:</b> {t2} (Book Remaining 35%)\n"
         f"{greeks_block}\n"
-        f"👉 <i>Execute manually on Dhan with strict SL.</i>"
+        f"👉 <i>Execute manually on Dhan within {valid_sec}s if Spot hasn't crossed Max Chase.</i>"
     )
 
 
@@ -267,12 +261,12 @@ def maybe_send_hourly_report(now_ist, state, spot, sl_hits_today):
         perfect_count = 0
         for idx, t in enumerate(hour_trades, 1):
             outcome = evaluate_trade_outcome(t, spot) if spot > 0 else "⏳ Pending"
-            if "T1" in outcome or "T2" in outcome or "T3" in outcome:
+            if "T1" in outcome or "T2" in outcome:
                 perfect_count += 1
             lines.append(f"{idx}. <b>{t['strike']}</b> ({t['pattern']}) @ {t['entry']} → {outcome}")
         trades_summary = "\n".join(lines)
         report_msg = (
-            f"📊 <b>V4.9 HOURLY BOT AUDIT ({window_label})</b>\n"
+            f"📊 <b>{BOT_VERSION} HOURLY BOT AUDIT ({window_label})</b>\n"
             f"📍 Current NIFTY Spot: <b>{spot}</b>\n"
             f"🔢 Trades Given (Last 1 Hr): <b>{len(hour_trades)}</b> | Targets Hit: <b>{perfect_count}</b>\n\n"
             f"{trades_summary}\n\n"
@@ -281,9 +275,9 @@ def maybe_send_hourly_report(now_ist, state, spot, sl_hits_today):
     else:
         reasons = state.get("hourly_no_trade_reasons", [])
         unique_reasons = list(dict.fromkeys([r.split(": ", 1)[-1] for r in reasons[-8:]]))[:3]
-        reason_text = "\n".join([f"• {r}" for r in unique_reasons]) if unique_reasons else "• Awaiting technical setup trigger"
+        reason_text = "\n".join([f"• {r}" for r in unique_reasons]) if unique_reasons else "• Awaiting liquidity sweep / flip retest"
         report_msg = (
-            f"📊 <b>V4.9 HOURLY BOT AUDIT ({window_label})</b>\n"
+            f"📊 <b>{BOT_VERSION} HOURLY BOT AUDIT ({window_label})</b>\n"
             f"📍 Current NIFTY Spot: <b>{spot}</b>\n"
             f"🔢 Trades Given (Last 1 Hr): <b>0</b>\n\n"
             f"❓ <b>Trade Kyun Nahi Diya:</b>\n"
@@ -300,7 +294,7 @@ def maybe_send_hourly_report(now_ist, state, spot, sl_hits_today):
 def run_single_cloud_check():
     now_ist = datetime.now(IST)
     today_str = now_ist.strftime("%Y-%m-%d")
-    print(f"V4.9 Cloud Scan Started at {today_str} {now_ist.strftime('%H:%M:%S IST')}")
+    print(f"{BOT_VERSION} Cloud Scan Started at {today_str} {now_ist.strftime('%H:%M:%S IST')}")
 
     state = load_state(today_str)
 
@@ -331,7 +325,7 @@ def run_single_cloud_check():
     # 1. 9:00 AM Good Morning Alert
     if not state.get("morning_alert_sent", False):
         try:
-            probe = evaluate_nifty_setup(smart_api, mode="INTRADAY")
+            probe = evaluate_nifty_setup(smart_api, mode="INTRADAY", persisted_state=state.get("v77_state"))
         except Exception as e:
             probe = {"data_source": "FAILED", "api_warning": str(e)}
 
@@ -352,14 +346,14 @@ def run_single_cloud_check():
             if state["macro_events"]
             else "  ✅ No High-Impact Macro Blackouts Today"
         )
-        phase = "Pre-Market Analysis (Live entries at 9:30 AM)" if current_hhmm < 930 else "Live Market Active"
+        phase = "Pre-Market Analysis (Live entries 09:40–14:45 IST)" if current_hhmm < 940 else "Live Market Active"
         morning_msg = (
-            f"👑 <b>GOOD MORNING ADI — NIFTY OPTIONS KING V4.9 LIVE!</b>\n"
+            f"👑 <b>GOOD MORNING ADI — NIFTY OPTIONS KING {BOT_VERSION} LIVE!</b>\n"
             f"📅 Date: {today_str} | ⏰ {now_ist.strftime('%I:%M %p')} IST\n"
             f"📡 Mode: <b>{phase}</b>{feed_note}\n"
             f"📊 NIFTY Spot: <b>{spot}</b>\n"
             f"🔺 PDH: {pdh} | 🔻 PDL: {pdl} | 📌 PDC: {pdc}\n"
-            f"🔓 <b>Unrestricted Mode:</b> AI Veto OFF | Option Spread/Greeks Block OFF | Cooldowns & Daily Limits OFF\n"
+            f"⚙️ <b>Engine:</b> Pure Python {BOT_VERSION} (S&R Zones + PDH/PDL + ORB Sweep/Flip | 3-SL Shield)\n"
             f"🛡️ <b>Today's Macro Shield:</b>\n{macro_lines}"
         )
         if send_telegram_message(morning_msg):
@@ -393,7 +387,7 @@ def run_single_cloud_check():
             now_ist = datetime.now(IST)
 
     try:
-        setup = evaluate_nifty_setup(smart_api, mode="INTRADAY")
+        setup = evaluate_nifty_setup(smart_api, mode="INTRADAY", persisted_state=state.get("v77_state"))
     except Exception as e:
         err_msg = f"Strategy Scan Exception: {e}"
         print(f"⚠️ {err_msg}")
@@ -401,6 +395,9 @@ def run_single_cloud_check():
         handle_api_health_alert(state, now_ist, "CRITICAL_DOWN", issue_detail=err_msg)
         save_state(state)
         return
+
+    if setup.get("v77_state"):
+        state["v77_state"] = setup["v77_state"]
 
     spot = setup.get("spot", 0)
     data_source = setup.get("data_source", "FAILED")
@@ -417,15 +414,15 @@ def run_single_cloud_check():
     sl_hits_today = count_sl_hits_today(trades_today, spot, now_ist) if spot > 0 else 0
 
     if setup.get("status") != "POTENTIAL_SETUP":
-        reason = setup.get("reason", "No valid setup")
+        reason = setup.get("reason", "No valid V7.7 setup")
         print(f"Scan Result: NO_TRADE ({reason})")
         state["hourly_no_trade_reasons"].append(f"{now_ist.strftime('%H:%M')}: {reason}")
         save_state(state)
         maybe_send_hourly_report(now_ist, state, spot, sl_hits_today)
         return
 
-    # Send Live Signal Alert directly (No AI Veto, No Cooldowns, No Daily Cap)
-    alert_msg = format_v48_signal_alert(setup)
+    # Send Live Signal Alert directly (100% Pure Python V7.7)
+    alert_msg = format_v77_signal_alert(setup)
     if send_telegram_message(alert_msg):
         state["last_signal_time"] = now_ist.isoformat()
         state["trades"].append({
@@ -443,7 +440,7 @@ def run_single_cloud_check():
             "sl_hit": False,
         })
         save_state(state)
-        print(f"✅ LIVE V4.9 SIGNAL SENT: {setup['strike']} ({setup['pattern']})")
+        print(f"✅ LIVE {BOT_VERSION} SIGNAL SENT: {setup['strike']} ({setup['pattern']})")
 
     maybe_send_hourly_report(now_ist, state, spot, sl_hits_today)
 
