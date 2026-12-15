@@ -16,7 +16,7 @@
       "impact": "High"
     }
   ],
-  "last_signal_time": "2026-12-15T11:35:36.333675+05:30",
+  "last_signal_time": "2026-12-15T12:20:46.339358+05:30",
   "last_hourly_report_slot": "12:00",
   "off_day_heartbeats": [],
   "trades": [
@@ -76,6 +76,20 @@
       "t1": 25937.71,
       "t2": 25956.91,
       "t3": 25992.91,
+      "sl_hit": false
+    },
+    {
+      "time": "12:20",
+      "hour": 12,
+      "mode": "INTRADAY",
+      "side": "CE",
+      "pattern": "\u2b50 TIER-1 (MODE B): BOS Bullish Breakout",
+      "strike": "25850 CE",
+      "entry": 25903.92,
+      "sl": 25879.92,
+      "t1": 25939.92,
+      "t2": 25959.12,
+      "t3": 25995.12,
       "sl_hit": false
     }
   ],
