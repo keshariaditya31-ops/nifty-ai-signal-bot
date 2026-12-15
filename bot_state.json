@@ -16,10 +16,25 @@
       "impact": "High"
     }
   ],
-  "last_signal_time": null,
+  "last_signal_time": "2026-12-15T09:55:34.900330+05:30",
   "last_hourly_report_slot": null,
   "off_day_heartbeats": [],
-  "trades": [],
+  "trades": [
+    {
+      "time": "09:55",
+      "hour": 9,
+      "mode": "INTRADAY",
+      "side": "PE",
+      "pattern": "\u2b50 TIER-1 (MODE B): CHoCH Bearish Reversal",
+      "strike": "25900 PE",
+      "entry": 25848.3,
+      "sl": 25872.3,
+      "t1": 25812.3,
+      "t2": 25793.1,
+      "t3": 25757.1,
+      "sl_hit": false
+    }
+  ],
   "hourly_no_trade_reasons": [
     "09:15: [OPENING_VOLATILITY] Fresh intraday entries restricted to 9:30 AM \u2013 2:30 PM IST",
     "09:20: [OPENING_VOLATILITY] Fresh intraday entries restricted to 9:30 AM \u2013 2:30 PM IST",
