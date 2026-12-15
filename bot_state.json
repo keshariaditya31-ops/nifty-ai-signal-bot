@@ -17,7 +17,7 @@
     }
   ],
   "last_signal_time": "2026-12-15T11:35:36.333675+05:30",
-  "last_hourly_report_slot": "11:00",
+  "last_hourly_report_slot": "12:00",
   "off_day_heartbeats": [],
   "trades": [
     {
@@ -79,17 +79,7 @@
       "sl_hit": false
     }
   ],
-  "hourly_no_trade_reasons": [
-    "11:05: [MORNING_TREND] 5m=BULLISH_HH_HL (NONE), 15m=CONSOLIDATION, RSI=48.21 \u2014 awaiting setup",
-    "11:10: [MORNING_TREND] 5m=BULLISH_HH_HL (NONE), 15m=CONSOLIDATION, RSI=45.95 \u2014 awaiting setup",
-    "11:15: [MORNING_TREND] 5m=BULLISH_HH_HL (NONE), 15m=CONSOLIDATION, RSI=49.52 \u2014 awaiting setup",
-    "11:20: [MORNING_TREND] 5m=BULLISH_HH_HL (NONE), 15m=BEARISH_LH_LL, RSI=54.44 \u2014 awaiting setup",
-    "11:31: [MORNING_TREND] Conditional filter blocked: Trend Continuation (15m/5m) (15m=CONSOLIDATION, 5m=BULLISH_HH_HL, RSI=56.19)",
-    "11:40: [MORNING_TREND] 5m=BULLISH_HH_HL (NONE), 15m=CONSOLIDATION, RSI=54.66 \u2014 awaiting setup",
-    "11:45: [MIDDAY_CHOP] 5m=BULLISH_HH_HL (NONE), 15m=CONSOLIDATION, RSI=53.59 \u2014 awaiting setup",
-    "11:50: [MIDDAY_CHOP] 5m=BULLISH_HH_HL (NONE), 15m=BEARISH_LH_LL, RSI=50.69 \u2014 awaiting setup",
-    "11:55: [MIDDAY_CHOP] Conditional filter blocked: Momentum Scalp (15m/5m) (15m=BEARISH_LH_LL, 5m=BULLISH_HH_HL, RSI=53.08)"
-  ],
+  "hourly_no_trade_reasons": [],
   "api_health_state": "OK",
   "last_api_issue": "",
   "notified_blockers": []
