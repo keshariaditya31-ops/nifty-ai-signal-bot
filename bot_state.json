@@ -40,7 +40,8 @@
     "10:05: [MORNING_TREND] 5m=BULLISH_HH_HL (NONE), 15m=BULLISH_HH_HL, RSI=47.83 \u2014 awaiting setup",
     "10:10: [MORNING_TREND] 5m=CONSOLIDATION (NONE), 15m=BULLISH_HH_HL, RSI=42.64 \u2014 awaiting setup",
     "10:15: [MORNING_TREND] 5m=CONSOLIDATION (NONE), 15m=BEARISH_LH_LL, RSI=41.97 \u2014 awaiting setup",
-    "10:20: [MORNING_TREND] 5m=CONSOLIDATION (NONE), 15m=CONSOLIDATION, RSI=49.88 \u2014 awaiting setup"
+    "10:20: [MORNING_TREND] 5m=CONSOLIDATION (NONE), 15m=CONSOLIDATION, RSI=49.88 \u2014 awaiting setup",
+    "10:25: [MORNING_TREND] 5m=BULLISH_HH_HL (NONE), 15m=CONSOLIDATION, RSI=47.0 \u2014 awaiting setup"
   ],
   "api_health_state": "OK",
   "last_api_issue": "",
