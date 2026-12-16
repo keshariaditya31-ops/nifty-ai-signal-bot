@@ -310,6 +310,31 @@ def maybe_send_hourly_report(now_ist, state, spot, sl_hits_today):
         save_state(state)
 
 
+
+def notify_health_issue(state, now_ist, issue_key, msg_text):
+    """Send Telegram health warning with 30-min anti-spam cooldown."""
+    try:
+        health = state.setdefault("health_alerts", {})
+        last_ts = health.get(issue_key, 0)
+        now_ts = int(now_ist.timestamp())
+        if now_ts - last_ts >= 1800:
+            if send_telegram_message(f"⚠️ *BOT HEALTH ALERT*\n{msg_text}\n🕒 _{now_ist.strftime('%H:%M:%S IST')}_"):
+                health[issue_key] = now_ts
+                save_state(state)
+    except Exception as _he:
+        print(f"[HealthNotifyErr] {_he}")
+
+def notify_health_recovered(state, now_ist, issue_key, msg_text):
+    """Notify once when a previously alerted issue recovers."""
+    try:
+        health = state.get("health_alerts", {})
+        if health.get(issue_key, 0) > 0:
+            if send_telegram_message(f"✅ *BOT HEALTH RECOVERED*\n{msg_text}\n🕒 _{now_ist.strftime('%H:%M:%S IST')}_"):
+                health[issue_key] = 0
+                save_state(state)
+    except Exception as _re:
+        print(f"[HealthRecoverErr] {_re}")
+
 def run_single_cloud_check():
     now_ist = datetime.now(IST)
     today_str = now_ist.strftime("%Y-%m-%d")
