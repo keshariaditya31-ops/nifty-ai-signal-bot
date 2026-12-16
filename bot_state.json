@@ -33,7 +33,8 @@
       "t1": 25660.79,
       "t2": 25640.96,
       "t3": 25640.96,
-      "sl_hit": false
+      "sl_hit": true,
+      "sl_hit_time": "2026-12-16T13:05:37.089540+05:30"
     },
     {
       "time": "12:50",
@@ -47,10 +48,13 @@
       "t1": 25675.97,
       "t2": 25662.38,
       "t3": 25662.38,
-      "sl_hit": false
+      "sl_hit": true,
+      "sl_hit_time": "2026-12-16T13:05:37.089540+05:30"
     }
   ],
-  "hourly_no_trade_reasons": [],
+  "hourly_no_trade_reasons": [
+    "13:05: No setup >= 63.0 (Regime: TREND_WEAK/NORMAL, m15: BEAR)"
+  ],
   "api_health_state": "OK",
   "last_api_issue": "",
   "notified_blockers": [],
