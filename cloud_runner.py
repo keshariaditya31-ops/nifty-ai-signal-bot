@@ -398,12 +398,12 @@ def run_single_cloud_check():
         save_state(state)
         return
 
-    # Pre-Warm Smart Wait for exact 5m candle close
+    # Pre-Warm Smart Wait for exact 3m candle close
     now_pre = datetime.now(IST)
-    if now_pre.minute % 5 == 4:
+    if now_pre.minute % 3 == 2:
         wait_sec = (60 - now_pre.second) + 2
         if 0 < wait_sec <= 65:
-            print(f"Pre-warmed at {now_pre.strftime('%H:%M:%S')} IST -> waiting {wait_sec}s for exact 5m candle close...")
+            print(f"Pre-warmed at {now_pre.strftime('%H:%M:%S')} IST -> waiting {wait_sec}s for exact 3m candle close...")
             time.sleep(wait_sec)
             now_ist = datetime.now(IST)
 
