@@ -54,7 +54,8 @@
   ],
   "hourly_no_trade_reasons": [
     "13:05: No setup >= 63.0 (Regime: TREND_WEAK/NORMAL, m15: BEAR)",
-    "13:10: No setup >= 63.0 (Regime: TREND_WEAK/NORMAL, m15: BEAR)"
+    "13:10: No setup >= 63.0 (Regime: TREND_WEAK/NORMAL, m15: BEAR)",
+    "13:15: No setup >= 63.0 (Regime: TREND_WEAK/NORMAL, m15: BEAR)"
   ],
   "api_health_state": "OK",
   "last_api_issue": "",
