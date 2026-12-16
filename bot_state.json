@@ -1,137 +1,29 @@
 {
-  "date": "2026-12-15",
+  "date": "2026-12-16",
+  "engine_version": "V7.7",
   "morning_alert_sent": true,
   "btst_checked": false,
   "macro_events": [
     {
-      "title": "USD - Core PPI m/m",
+      "title": "USD - Core Retail Sales m/m",
       "start": "18:30",
       "end": "19:30",
       "impact": "High"
     },
     {
-      "title": "USD - PPI m/m",
+      "title": "USD - Retail Sales m/m",
       "start": "18:30",
       "end": "19:30",
       "impact": "High"
     }
   ],
-  "last_signal_time": "2026-12-15T13:45:45.941310+05:30",
-  "last_hourly_report_slot": "15:00",
+  "last_signal_time": null,
+  "last_hourly_report_slot": null,
   "off_day_heartbeats": [],
-  "trades": [
-    {
-      "time": "09:55",
-      "hour": 9,
-      "mode": "INTRADAY",
-      "side": "PE",
-      "pattern": "\u2b50 TIER-1 (MODE B): CHoCH Bearish Reversal",
-      "strike": "25900 PE",
-      "entry": 25848.3,
-      "sl": 25872.3,
-      "t1": 25812.3,
-      "t2": 25793.1,
-      "t3": 25757.1,
-      "sl_hit": true,
-      "sl_hit_time": "2026-12-15T10:20:46.389097+05:30"
-    },
-    {
-      "time": "10:55",
-      "hour": 10,
-      "mode": "INTRADAY",
-      "side": "CE",
-      "pattern": "\u2b50 TIER-1 (MODE B): BOS Bullish Breakout",
-      "strike": "25850 CE",
-      "entry": 25885.51,
-      "sl": 25861.51,
-      "t1": 25921.51,
-      "t2": 25940.71,
-      "t3": 25976.71,
-      "sl_hit": true,
-      "sl_hit_time": "2026-12-15T11:01:07.462260+05:30"
-    },
-    {
-      "time": "11:25",
-      "hour": 11,
-      "mode": "INTRADAY",
-      "side": "CE",
-      "pattern": "\u26a1 TIER-2 (V5.1): Momentum Scalp (15m/5m)",
-      "strike": "25850 CE",
-      "entry": 25891.88,
-      "sl": 25867.88,
-      "t1": 25927.88,
-      "t2": 25947.08,
-      "t3": 25983.08,
-      "sl_hit": false
-    },
-    {
-      "time": "11:35",
-      "hour": 11,
-      "mode": "INTRADAY",
-      "side": "CE",
-      "pattern": "\u2b50 TIER-1 (MODE B): BOS Bullish Breakout",
-      "strike": "25850 CE",
-      "entry": 25901.71,
-      "sl": 25877.71,
-      "t1": 25937.71,
-      "t2": 25956.91,
-      "t3": 25992.91,
-      "sl_hit": false
-    },
-    {
-      "time": "12:20",
-      "hour": 12,
-      "mode": "INTRADAY",
-      "side": "CE",
-      "pattern": "\u2b50 TIER-1 (MODE B): BOS Bullish Breakout",
-      "strike": "25850 CE",
-      "entry": 25903.92,
-      "sl": 25879.92,
-      "t1": 25939.92,
-      "t2": 25959.12,
-      "t3": 25995.12,
-      "sl_hit": false
-    },
-    {
-      "time": "13:15",
-      "hour": 13,
-      "mode": "INTRADAY",
-      "side": "CE",
-      "pattern": "\u2b50 TIER-1 (MODE B): BOS Bullish Breakout",
-      "strike": "25900 CE",
-      "entry": 25967.88,
-      "sl": 25943.88,
-      "t1": 26003.88,
-      "t2": 26023.08,
-      "t3": 26059.08,
-      "sl_hit": true,
-      "sl_hit_time": "2026-12-15T14:15:45.819295+05:30"
-    },
-    {
-      "time": "13:45",
-      "hour": 13,
-      "mode": "INTRADAY",
-      "side": "PE",
-      "pattern": "\u2b50 TIER-1 (MODE B): CHoCH Bearish Reversal",
-      "strike": "26000 PE",
-      "entry": 25967.63,
-      "sl": 25991.63,
-      "t1": 25931.63,
-      "t2": 25912.43,
-      "t3": 25876.43,
-      "sl_hit": false
-    }
-  ],
-  "hourly_no_trade_reasons": [
-    "15:05: [LATE_SESSION_LOCKED] Fresh intraday entries restricted to 9:30 AM \u2013 2:30 PM IST",
-    "15:10: [LATE_SESSION_LOCKED] Fresh intraday entries restricted to 9:30 AM \u2013 2:30 PM IST",
-    "15:15: [LATE_SESSION_LOCKED] Fresh intraday entries restricted to 9:30 AM \u2013 2:30 PM IST",
-    "15:20: [LATE_SESSION_LOCKED] Fresh intraday entries restricted to 9:30 AM \u2013 2:30 PM IST",
-    "15:25: [LATE_SESSION_LOCKED] Fresh intraday entries restricted to 9:30 AM \u2013 2:30 PM IST",
-    "15:31: [LATE_SESSION_LOCKED] Fresh intraday entries restricted to 9:30 AM \u2013 2:30 PM IST",
-    "15:35: [LATE_SESSION_LOCKED] Fresh intraday entries restricted to 9:30 AM \u2013 2:30 PM IST"
-  ],
+  "trades": [],
+  "hourly_no_trade_reasons": [],
   "api_health_state": "OK",
   "last_api_issue": "",
-  "notified_blockers": []
+  "notified_blockers": [],
+  "v77_state": {}
 }
