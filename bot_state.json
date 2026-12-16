@@ -29,7 +29,8 @@
     "10:25: No setup >= 66.0 (Regime: TREND_WEAK/NORMAL, m15: BEAR)",
     "10:31: No setup >= 66.0 (Regime: TREND_STRONG/NORMAL, m15: BEAR)",
     "10:35: No setup >= 66.0 (Regime: TREND_WEAK/NORMAL, m15: BEAR)",
-    "10:40: No setup >= 66.0 (Regime: TREND_WEAK/NORMAL, m15: BEAR)"
+    "10:40: No setup >= 66.0 (Regime: TREND_WEAK/NORMAL, m15: BEAR)",
+    "10:45: No setup >= 66.0 (Regime: TREND_WEAK/NORMAL, m15: BEAR)"
   ],
   "api_health_state": "OK",
   "last_api_issue": "",
