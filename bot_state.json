@@ -30,7 +30,8 @@
     "11:31: No setup >= 63.0 (Regime: TREND_WEAK/NORMAL, m15: BEAR)",
     "11:35: No setup >= 63.0 (Regime: TREND_WEAK/NORMAL, m15: BEAR)",
     "11:40: No setup >= 63.0 (Regime: TREND_WEAK/NORMAL, m15: BEAR)",
-    "11:45: No setup >= 63.0 (Regime: TREND_WEAK/NORMAL, m15: BEAR)"
+    "11:45: No setup >= 63.0 (Regime: TREND_WEAK/NORMAL, m15: BEAR)",
+    "11:50: No setup >= 63.0 (Regime: TREND_WEAK/NORMAL, m15: BEAR)"
   ],
   "api_health_state": "BACKUP_ACTIVE",
   "last_api_issue": "Angel One FIVE_MINUTE throttled (Couldn't parse the JSON response received from the server: b'Access denied because of exceeding access rate')",
@@ -47,5 +48,5 @@
     }
   },
   "critical_alert_sent": false,
-  "backup_streak": 1
+  "backup_streak": 2
 }
