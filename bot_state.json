@@ -58,24 +58,23 @@
     "12:25: No setup >= 63.0 (Regime: TREND_STRONG/NORMAL, m15: BEAR)",
     "12:35: No setup >= 63.0 (Regime: TREND_STRONG/NORMAL, m15: BEAR)",
     "12:40: No setup >= 63.0 (Regime: TREND_STRONG/NORMAL, m15: BEAR)",
-    "12:45: No setup >= 63.0 (Regime: TREND_STRONG/NORMAL, m15: BEAR)"
+    "12:45: No setup >= 63.0 (Regime: TREND_STRONG/NORMAL, m15: BEAR)",
+    "12:55: No setup >= 63.0 (Regime: TREND_WEAK/NORMAL, m15: BEAR)"
   ],
-  "api_health_state": "BACKUP_ACTIVE",
-  "last_api_issue": "Angel One FIVE_MINUTE throttled (Couldn't parse the JSON response received from the server: b'Access denied because of exceeding access rate')",
+  "api_health_state": "OK",
+  "last_api_issue": "",
   "notified_blockers": [],
   "v77_state": {
     "engine_version": "V7.7",
     "v77_cur_date": "2026-12-16",
-    "v77_triggered_move_ids": [
-      "Z-2026-12-11-25686-59|PE|2026-12-16"
-    ],
+    "v77_triggered_move_ids": [],
     "v77_sl_count_today": 0,
-    "v77_last_signal_dt": "2026-12-16 12:50:00",
+    "v77_last_signal_dt": null,
     "v77_last_side_sl_dt": {
       "CE": null,
       "PE": null
     }
   },
   "critical_alert_sent": false,
-  "backup_streak": 1
+  "backup_streak": 0
 }
