@@ -52,7 +52,9 @@
       "sl_hit_time": "2026-12-16T13:05:37.089540+05:30"
     }
   ],
-  "hourly_no_trade_reasons": [],
+  "hourly_no_trade_reasons": [
+    "15:05: Outside active window (15:05)"
+  ],
   "api_health_state": "OK",
   "last_api_issue": "",
   "notified_blockers": [],
