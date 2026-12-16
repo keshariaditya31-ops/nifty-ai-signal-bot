@@ -38,6 +38,8 @@ def load_state(today_str):
             if data.get("date") == today_str:
                 data.setdefault("api_health_state", "OK")
                 data.setdefault("last_api_issue", "")
+                data.setdefault("critical_alert_sent", False)
+                data.setdefault("backup_streak", 0)
                 data.setdefault("notified_blockers", [])
                 data.setdefault("v77_state", {})
                 return data
@@ -56,6 +58,8 @@ def load_state(today_str):
         "hourly_no_trade_reasons": [],
         "api_health_state": "OK",
         "last_api_issue": "",
+        "critical_alert_sent": False,
+        "backup_streak": 0,
         "notified_blockers": [],
         "v77_state": {},
     }
@@ -85,41 +89,56 @@ def notify_instant_blocker(state, now_ist, blocker_key, title, detail, spot=0):
 
 
 def handle_api_health_alert(state, now_ist, health_status, issue_detail="", spot=0):
-    prev_status = state.get("api_health_state", "OK")
+    """
+    Silent auto-failover for temporary Angel One rate limits when Yahoo Backup is running.
+    Sends Telegram alert ONLY when BOTH primary & backup feeds fail (CRITICAL_DOWN)
+    and sends a single recovery message once restored.
+    """
     time_str = now_ist.strftime("%I:%M %p IST")
+    was_critical = state.get("critical_alert_sent", False)
 
     if health_status == "OK":
-        if prev_status != "OK":
+        state["api_health_state"] = "OK"
+        state["last_api_issue"] = ""
+        state["backup_streak"] = 0
+        if was_critical:
             msg = (
-                f"✅ <b>BOT PRIMARY DATA RESTORED ({time_str})</b>\n"
-                f"📡 Angel One SmartAPI candle feed is back to normal.\n"
-                f"📊 Current NIFTY Spot: <b>{spot}</b>\n"
-                f"🧠 <b>{BOT_VERSION} Sweep & Reclaim Engine</b> scanning at full speed."
+                f"✅ <b>BOT DATA FEED RESTORED ({time_str})</b>\n"
+                f"📡 Angel One SmartAPI primary feed is back online.\n"
+                f"📊 Current NIFTY Spot: <b>{spot}</b>"
             )
             if send_telegram_message(msg):
-                state["api_health_state"] = "OK"
-                state["last_api_issue"] = ""
-                save_state(state)
+                state["critical_alert_sent"] = False
+        save_state(state)
         return
 
-    if prev_status != health_status:
-        if health_status == "BACKUP_ACTIVE":
+    if health_status == "BACKUP_ACTIVE":
+        state["api_health_state"] = "BACKUP_ACTIVE"
+        state["last_api_issue"] = issue_detail
+        state["backup_streak"] = state.get("backup_streak", 0) + 1
+        print(f"🛡️ Silent Failover Active (Streak {state['backup_streak']}): Yahoo Backup running @ {spot} ({issue_detail})")
+        if was_critical:
             msg = (
-                f"⚠️ <b>INSTANT API HEALTH NOTICE ({time_str})</b>\n"
-                f"🔌 <b>Issue:</b> {issue_detail or 'Angel One candle throttle detected'}\n"
-                f"🛡️ <b>Auto-Failover Active:</b> Switched to <b>Yahoo Finance (^NSEI) Backup Feed</b>.\n"
-                f"📊 Live NIFTY Spot: <b>{spot}</b> — {BOT_VERSION} scans continuing with zero downtime!"
+                f"✅ <b>BOT BACKUP FEED RESTORED ({time_str})</b>\n"
+                f"🛡️ Switched to Yahoo Finance (^NSEI) Backup Feed @ <b>{spot}</b>."
             )
-        else:
-            msg = (
-                f"🚨 <b>INSTANT BOT HEALTH ALERT ({time_str})</b>\n"
-                f"❌ <b>Issue:</b> {issue_detail or 'Broker API / Data feed unavailable'}\n"
-                f"🔄 <b>Action:</b> Auto-retry active every 5 mins. Will notify immediately once restored."
-            )
+            if send_telegram_message(msg):
+                state["critical_alert_sent"] = False
+        save_state(state)
+        return
+
+    # CRITICAL_DOWN: both primary & backup failed
+    state["api_health_state"] = "CRITICAL_DOWN"
+    state["last_api_issue"] = issue_detail
+    if not was_critical:
+        msg = (
+            f"🚨 <b>INSTANT BOT HEALTH ALERT ({time_str})</b>\n"
+            f"❌ <b>Issue:</b> {issue_detail or 'Both Primary & Backup Data feeds unavailable'}\n"
+            f"🔄 <b>Action:</b> Auto-retry active every 5 mins. Will notify once restored."
+        )
         if send_telegram_message(msg):
-            state["api_health_state"] = health_status
-            state["last_api_issue"] = issue_detail
-            save_state(state)
+            state["critical_alert_sent"] = True
+    save_state(state)
 
 
 def handle_trading_off_day_heartbeat(now_ist, today_str, state):

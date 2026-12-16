@@ -14,6 +14,7 @@ IST = timezone(timedelta(hours=5, minutes=30))
 NIFTY_SPOT_TOKEN = "99926000"
 SCRIP_MASTER_URL = "https://margincalculator.angelbroking.com/OpenAPI_File/files/OpenAPIScripMaster.json"
 FUT_CACHE_FILE = "nifty_fut_cache.json"
+DAILY_CACHE_FILE = "nifty_daily_cache.json"
 
 
 def connect_angel():
@@ -134,8 +135,8 @@ def fetch_candles(smart_api, exchange, token, interval, days_back, allow_backup=
     }
     resp = {}
     last_err = ""
-    for attempt in range(4):
-        time.sleep(1.2 + attempt * 0.5)
+    for attempt in range(3):
+        time.sleep(1.5 + attempt * 1.0)
         try:
             resp = smart_api.getCandleData(params)
             if isinstance(resp, dict) and resp.get("status") and resp.get("data"):
@@ -143,14 +144,14 @@ def fetch_candles(smart_api, exchange, token, interval, days_back, allow_backup=
             msg = str(resp.get("message", "")) if isinstance(resp, dict) else ""
             code = str(resp.get("errorcode", "")) if isinstance(resp, dict) else ""
             last_err = f"{code}:{msg}".strip(":") or "Empty response"
-            if ("exceeding access rate" in msg.lower() or not resp.get("data")) and attempt < 3:
-                time.sleep(2.0 * (attempt + 1))
+            if ("exceeding access rate" in msg.lower() or not resp.get("data")) and attempt < 2:
+                time.sleep(2.5 * (attempt + 1))
                 continue
             break
         except Exception as e:
             last_err = str(e)
-            if attempt < 3:
-                time.sleep(2.0 * (attempt + 1))
+            if attempt < 2:
+                time.sleep(2.5 * (attempt + 1))
                 continue
 
     raw = (resp.get("data") if isinstance(resp, dict) else None) or []
@@ -172,10 +173,31 @@ def fetch_candles(smart_api, exchange, token, interval, days_back, allow_backup=
     if allow_backup and exchange == "NSE" and token == NIFTY_SPOT_TOKEN:
         yf_candles = fetch_yahoo_nifty_candles(interval)
         if len(yf_candles) >= 2:
-            print(f"[{interval}] Angel One empty ({last_err}) -> Switched to Yahoo Backup Feed ({len(yf_candles)} candles)")
-            return yf_candles, "YAHOO_BACKUP", f"Angel One {interval} empty ({last_err})"
+            print(f"[{interval}] Angel One throttled ({last_err}) -> Yahoo Backup Feed ({len(yf_candles)} candles)")
+            return yf_candles, "YAHOO_BACKUP", f"Angel One {interval} throttled ({last_err})"
 
     return candles, "FAILED", f"Angel One {interval} failed ({last_err})"
+
+
+def get_daily_candles_cached(smart_api, today_prefix):
+    """Fetches ONE_DAY candles once per trading day and caches locally to avoid API rate limits."""
+    if os.path.exists(DAILY_CACHE_FILE):
+        try:
+            with open(DAILY_CACHE_FILE, "r", encoding="utf-8") as f:
+                cached = json.load(f)
+            if cached.get("date") == today_prefix and len(cached.get("candles", [])) >= 2:
+                return cached["candles"], cached.get("source", "ANGEL_ONE"), ""
+        except Exception:
+            pass
+
+    daily_c, src_1d, err_1d = fetch_candles(smart_api, "NSE", NIFTY_SPOT_TOKEN, "ONE_DAY", 10, allow_backup=True)
+    if len(daily_c) >= 2:
+        try:
+            with open(DAILY_CACHE_FILE, "w", encoding="utf-8") as f:
+                json.dump({"date": today_prefix, "source": src_1d, "candles": daily_c}, f)
+        except Exception:
+            pass
+    return daily_c, src_1d, err_1d
 
 
 def _build_fut_vwap_map(fut_candles):
@@ -237,8 +259,8 @@ def evaluate_nifty_setup(smart_api, mode="INTRADAY", persisted_state=None):
     now_ist = datetime.now(IST)
     today_prefix = now_ist.strftime("%Y-%m-%d")
 
-    daily_c, src_1d, err_1d = fetch_candles(smart_api, "NSE", NIFTY_SPOT_TOKEN, "ONE_DAY", 10, allow_backup=True)
-    m5_c, src_5m, err_5m = fetch_candles(smart_api, "NSE", NIFTY_SPOT_TOKEN, "FIVE_MINUTE", 9, allow_backup=True)
+    daily_c, src_1d, err_1d = get_daily_candles_cached(smart_api, today_prefix)
+    m5_c, src_5m, err_5m = fetch_candles(smart_api, "NSE", NIFTY_SPOT_TOKEN, "FIVE_MINUTE", 6, allow_backup=True)
 
     sources_used = {src_1d, src_5m}
     data_source = "YAHOO_BACKUP" if "YAHOO_BACKUP" in sources_used else ("FAILED" if "FAILED" in sources_used else "ANGEL_ONE")
@@ -281,7 +303,7 @@ def evaluate_nifty_setup(smart_api, mode="INTRADAY", persisted_state=None):
     fut_token, _ = get_nearest_nifty_fut_token()
     fut_map = {}
     if fut_token:
-        fut_5m, _, _ = fetch_candles(smart_api, "NFO", fut_token, "FIVE_MINUTE", 9, allow_backup=False)
+        fut_5m, _, _ = fetch_candles(smart_api, "NFO", fut_token, "FIVE_MINUTE", 2, allow_backup=False)
         fut_map = _build_fut_vwap_map(fut_5m)
 
     # Replay warm-up history through ZoneEngine, MarketRegimeEngine & V77Engine
@@ -295,7 +317,6 @@ def evaluate_nifty_setup(smart_api, mode="INTRADAY", persisted_state=None):
     z_snap = None
     r_snap = None
 
-    # Replay all historical bars except the latest closed bar to warm up zones, regime & PDH/PDL/ORB
     for b in m5_closed[:-1]:
         v77.update_session_levels(b)
         z_snap = z_eng.update(b)
@@ -304,7 +325,6 @@ def evaluate_nifty_setup(smart_api, mode="INTRADAY", persisted_state=None):
         if len(recent_bars) > 10:
             recent_bars.pop(0)
 
-    # Process the latest closed 5m bar and evaluate for live signal
     latest_bar = m5_closed[-1]
     v77.update_session_levels(latest_bar)
     z_snap = z_eng.update(latest_bar)
@@ -352,7 +372,6 @@ def evaluate_nifty_setup(smart_api, mode="INTRADAY", persisted_state=None):
     )
     opt_levels = _compute_option_levels(oc_data, sl_dist, t1_dist, t2_dist)
 
-    # Refine recommended lots using live Option SL if available
     rec_lots = sig["rec_lots"]
     if opt_levels and opt_levels.get("entry") and opt_levels.get("sl"):
         live_opt_sl_pts = max(5.0, opt_levels["entry"] - opt_levels["sl"])
