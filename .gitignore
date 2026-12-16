@@ -4,3 +4,6 @@ __pycache__/
 trident_state.json
 
 trident_state.json
+
+start_live_bot.bat
+trident_live.log
