@@ -23,10 +23,11 @@
   "trades": [],
   "hourly_no_trade_reasons": [
     "11:05: No setup >= 66.0 (Regime: TREND_STRONG/NORMAL, m15: BEAR)",
-    "11:10: No setup >= 66.0 (Regime: TREND_STRONG/NORMAL, m15: BEAR)"
+    "11:10: No setup >= 66.0 (Regime: TREND_STRONG/NORMAL, m15: BEAR)",
+    "11:15: No setup >= 66.0 (Regime: TREND_STRONG/NORMAL, m15: BEAR)"
   ],
   "api_health_state": "BACKUP_ACTIVE",
-  "last_api_issue": "Angel One ONE_DAY empty (Couldn't parse the JSON response received from the server: b'Access denied because of exceeding access rate')",
+  "last_api_issue": "Angel One ONE_DAY throttled (Couldn't parse the JSON response received from the server: b'Access denied because of exceeding access rate') | Angel One FIVE_MINUTE throttled (Couldn't parse the JSON response received from the server: b'Access denied because of exceeding access rate')",
   "notified_blockers": [],
   "v77_state": {
     "engine_version": "V7.7",
@@ -38,5 +39,7 @@
       "CE": null,
       "PE": null
     }
-  }
+  },
+  "critical_alert_sent": false,
+  "backup_streak": 1
 }
