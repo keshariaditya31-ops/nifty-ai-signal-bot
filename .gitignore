@@ -1,3 +1,6 @@
 .env
 __pycache__/
 *.log
+trident_state.json
+
+trident_state.json
