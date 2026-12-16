@@ -18,7 +18,7 @@
     }
   ],
   "last_signal_time": "2026-12-16T12:50:43.457433+05:30",
-  "last_hourly_report_slot": "13:00",
+  "last_hourly_report_slot": "14:00",
   "off_day_heartbeats": [],
   "trades": [
     {
@@ -52,21 +52,9 @@
       "sl_hit_time": "2026-12-16T13:05:37.089540+05:30"
     }
   ],
-  "hourly_no_trade_reasons": [
-    "13:05: No setup >= 63.0 (Regime: TREND_WEAK/NORMAL, m15: BEAR)",
-    "13:10: No setup >= 63.0 (Regime: TREND_WEAK/NORMAL, m15: BEAR)",
-    "13:15: No setup >= 63.0 (Regime: TREND_WEAK/NORMAL, m15: BEAR)",
-    "13:20: No setup >= 63.0 (Regime: TREND_WEAK/NORMAL, m15: BEAR)",
-    "13:25: No setup >= 63.0 (Regime: TREND_WEAK/NORMAL, m15: BEAR)",
-    "13:31: No setup >= 63.0 (Regime: TREND_WEAK/NORMAL, m15: BEAR)",
-    "13:35: No setup >= 63.0 (Regime: TREND_WEAK/NORMAL, m15: BEAR)",
-    "13:40: No setup >= 63.0 (Regime: TREND_WEAK/NORMAL, m15: BEAR)",
-    "13:45: No setup >= 63.0 (Regime: TREND_WEAK/NORMAL, m15: BEAR)",
-    "13:50: No setup >= 63.0 (Regime: TREND_WEAK/NORMAL, m15: BEAR)",
-    "13:55: No setup >= 63.0 (Regime: TREND_WEAK/NORMAL, m15: BEAR)"
-  ],
-  "api_health_state": "BACKUP_ACTIVE",
-  "last_api_issue": "Angel One FIVE_MINUTE throttled (Couldn't parse the JSON response received from the server: b'Access denied because of exceeding access rate')",
+  "hourly_no_trade_reasons": [],
+  "api_health_state": "OK",
+  "last_api_issue": "",
   "notified_blockers": [],
   "v77_state": {
     "engine_version": "V7.7",
@@ -80,5 +68,5 @@
     }
   },
   "critical_alert_sent": false,
-  "backup_streak": 1
+  "backup_streak": 0
 }
