@@ -367,12 +367,12 @@ def run_single_cloud_check():
         )
         phase = "Pre-Market Analysis (Live entries 09:40–14:45 IST)" if current_hhmm < 940 else "Live Market Active"
         morning_msg = (
-            f"👑 <b>GOOD MORNING ADI — NIFTY OPTIONS KING {BOT_VERSION} LIVE!</b>\n"
+            f"👑 <b>GOOD MORNING ADI — {BOT_VERSION} + 🔱 TRIDENT S&R V1.0 LIVE!</b>\n"
             f"📅 Date: {today_str} | ⏰ {now_ist.strftime('%I:%M %p')} IST\n"
             f"📡 Mode: <b>{phase}</b>{feed_note}\n"
             f"📊 NIFTY Spot: <b>{spot}</b>\n"
             f"🔺 PDH: {pdh} | 🔻 PDL: {pdl} | 📌 PDC: {pdc}\n"
-            f"⚙️ <b>Engine:</b> Pure Python {BOT_VERSION} (S&R Zones + PDH/PDL + ORB Sweep/Flip | 3-SL Shield)\n"
+            f"⚙️ <b>Engine:</b> V7.7 (PDH/PDL + ORB Sweep) + 🔱 Trident S&R V1.0 (3m/5m/15m Multi-TF)\n"
             f"🛡️ <b>Today's Macro Shield:</b>\n{macro_lines}"
         )
         if send_telegram_message(morning_msg):
