@@ -27,10 +27,11 @@
     "10:15: No setup >= 66.0 (Regime: TREND_STRONG/NORMAL, m15: BEAR)",
     "10:20: No setup >= 66.0 (Regime: TREND_STRONG/NORMAL, m15: BEAR)",
     "10:25: No setup >= 66.0 (Regime: TREND_WEAK/NORMAL, m15: BEAR)",
-    "10:31: No setup >= 66.0 (Regime: TREND_STRONG/NORMAL, m15: BEAR)"
+    "10:31: No setup >= 66.0 (Regime: TREND_STRONG/NORMAL, m15: BEAR)",
+    "10:35: No setup >= 66.0 (Regime: TREND_WEAK/NORMAL, m15: BEAR)"
   ],
-  "api_health_state": "OK",
-  "last_api_issue": "",
+  "api_health_state": "BACKUP_ACTIVE",
+  "last_api_issue": "Angel One ONE_DAY empty (Couldn't parse the JSON response received from the server: b'Access denied because of exceeding access rate')",
   "notified_blockers": [],
   "v77_state": {
     "engine_version": "V7.7",
