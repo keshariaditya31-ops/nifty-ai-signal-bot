@@ -23,7 +23,8 @@
   "trades": [],
   "hourly_no_trade_reasons": [
     "10:05: No setup >= 66.0 (Regime: TREND_STRONG/NORMAL, m15: BEAR)",
-    "10:10: No setup >= 66.0 (Regime: TREND_STRONG/NORMAL, m15: BEAR)"
+    "10:10: No setup >= 66.0 (Regime: TREND_STRONG/NORMAL, m15: BEAR)",
+    "10:15: No setup >= 66.0 (Regime: TREND_STRONG/NORMAL, m15: BEAR)"
   ],
   "api_health_state": "BACKUP_ACTIVE",
   "last_api_issue": "Angel One ONE_DAY empty (Couldn't parse the JSON response received from the server: b'Access denied because of exceeding access rate')",
