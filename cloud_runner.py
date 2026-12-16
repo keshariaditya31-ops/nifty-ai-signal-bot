@@ -479,8 +479,13 @@ def run_trident_cloud_step(smart_api, now_ist):
             "fromdate": start_ist.strftime("%Y-%m-%d 09:15"),
             "todate": now_ist.strftime("%Y-%m-%d %H:%M"),
         }
+        time.sleep(0.6)
         resp = smart_api.getCandleData(params)
         raw = resp.get("data", []) if isinstance(resp, dict) else []
+        if not raw:
+            time.sleep(1.5)
+            resp = smart_api.getCandleData(params)
+            raw = resp.get("data", []) if isinstance(resp, dict) else []
         bars_1m = [{"ts": r[0], "open": float(r[1]), "high": float(r[2]), "low": float(r[3]), "close": float(r[4])} for r in raw if len(r) >= 5]
         if bars_1m:
             res = evaluate_trident_live(bars_1m, smart_api, dry_run=False)
