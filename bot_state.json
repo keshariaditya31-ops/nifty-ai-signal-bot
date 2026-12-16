@@ -55,7 +55,8 @@
   "hourly_no_trade_reasons": [
     "15:05: Outside active window (15:05)",
     "15:10: Outside active window (15:10)",
-    "15:15: Outside active window (15:15)"
+    "15:15: Outside active window (15:15)",
+    "15:20: Outside active window (15:20)"
   ],
   "api_health_state": "BACKUP_ACTIVE",
   "last_api_issue": "Angel One FIVE_MINUTE throttled (Couldn't parse the JSON response received from the server: b'Access denied because of exceeding access rate')",
@@ -72,5 +73,5 @@
     }
   },
   "critical_alert_sent": false,
-  "backup_streak": 2
+  "backup_streak": 3
 }
