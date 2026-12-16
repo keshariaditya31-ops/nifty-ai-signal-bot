@@ -17,10 +17,25 @@
       "impact": "High"
     }
   ],
-  "last_signal_time": null,
+  "last_signal_time": "2026-12-16T12:31:16.489434+05:30",
   "last_hourly_report_slot": "12:00",
   "off_day_heartbeats": [],
-  "trades": [],
+  "trades": [
+    {
+      "time": "12:31",
+      "hour": 12,
+      "mode": "INTRADAY",
+      "side": "PE",
+      "pattern": "\u2b50 2_SWEEP_RECLAIM (Z-2026-12-11-25686-59)",
+      "strike": "25750 PE",
+      "entry": 25691.05078125,
+      "sl": 25711.92,
+      "t1": 25660.79,
+      "t2": 25640.96,
+      "t3": 25640.96,
+      "sl_hit": false
+    }
+  ],
   "hourly_no_trade_reasons": [
     "12:05: No setup >= 63.0 (Regime: TREND_WEAK/NORMAL, m15: BEAR)",
     "12:10: No setup >= 63.0 (Regime: TREND_WEAK/NORMAL, m15: BEAR)",
@@ -34,14 +49,16 @@
   "v77_state": {
     "engine_version": "V7.7",
     "v77_cur_date": "2026-12-16",
-    "v77_triggered_move_ids": [],
+    "v77_triggered_move_ids": [
+      "Z-2026-12-11-25686-59|PE|2026-12-16"
+    ],
     "v77_sl_count_today": 0,
-    "v77_last_signal_dt": null,
+    "v77_last_signal_dt": "2026-12-16 12:30:00",
     "v77_last_side_sl_dt": {
       "CE": null,
       "PE": null
     }
   },
   "critical_alert_sent": false,
-  "backup_streak": 1
+  "backup_streak": 2
 }
