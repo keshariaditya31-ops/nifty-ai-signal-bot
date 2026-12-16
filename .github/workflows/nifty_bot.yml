@@ -39,6 +39,6 @@ jobs:
         run: |
           git config --local user.email "bot@nifty-signal.local"
           git config --local user.name "NiftySignalBot"
-          git add bot_state.json || true
+          git add bot_state.json trident_state.json || true
           git commit -m "Update daily signal state" || exit 0
           git push

@@ -383,6 +383,8 @@ def run_single_cloud_check():
         save_state(state)
         return
 
+    run_trident_cloud_step(smart_api, now_ist)
+
     if is_blocked:
         print(f"Scan Result: NO_TRADE ({block_reason})")
         state["hourly_no_trade_reasons"].append(f"{now_ist.strftime('%H:%M')}: {block_reason}")
@@ -462,6 +464,29 @@ def run_single_cloud_check():
         print(f"✅ LIVE {BOT_VERSION} SIGNAL SENT: {setup['strike']} ({setup['pattern']})")
 
     maybe_send_hourly_report(now_ist, state, spot, sl_hits_today)
+
+
+
+
+def run_trident_cloud_step(smart_api, now_ist):
+    try:
+        from trident_engine import evaluate_trident_live
+        start_ist = now_ist - timedelta(days=5)
+        params = {
+            "exchange": "NSE",
+            "symboltoken": "99926000",
+            "interval": "ONE_MINUTE",
+            "fromdate": start_ist.strftime("%Y-%m-%d 09:15"),
+            "todate": now_ist.strftime("%Y-%m-%d %H:%M"),
+        }
+        resp = smart_api.getCandleData(params)
+        raw = resp.get("data", []) if isinstance(resp, dict) else []
+        bars_1m = [{"ts": r[0], "open": float(r[1]), "high": float(r[2]), "low": float(r[3]), "close": float(r[4])} for r in raw if len(r) >= 5]
+        if bars_1m:
+            res = evaluate_trident_live(bars_1m, smart_api, dry_run=False)
+            print(f"Trident V1.0 Cloud Status: {res.get('status')}")
+    except Exception as e:
+        print(f"Trident V1.0 Cloud Warning: {e}")
 
 
 if __name__ == "__main__":
