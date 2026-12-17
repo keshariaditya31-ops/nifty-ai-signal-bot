@@ -1,6 +1,8 @@
 ﻿import os
 import time
 import json
+import urllib.parse
+import urllib.request
 from datetime import datetime, timezone, timedelta
 from strategy_engine import connect_angel, evaluate_nifty_setup
 from telegram_notifier import send_telegram_message
@@ -44,6 +46,9 @@ def load_state(today_str):
                 data.setdefault("v77_state", {})
                 data.setdefault("last_trident_hourly_slot", None)
                 data.setdefault("trident_hourly_statuses", [])
+                data.setdefault("last_known_spot", 0.0)
+                data.setdefault("v77_health", {"scans": 0, "angel": 0, "yahoo": 0, "fail": 0, "last_status": "NONE"})
+                data.setdefault("trident_health", {"scans": 0, "angel": 0, "yahoo": 0, "fail": 0, "last_status": "NONE"})
                 return data
         except Exception:
             pass
@@ -66,6 +71,9 @@ def load_state(today_str):
         "backup_streak": 0,
         "notified_blockers": [],
         "v77_state": {},
+        "last_known_spot": 0.0,
+        "v77_health": {"scans": 0, "angel": 0, "yahoo": 0, "fail": 0, "last_status": "NONE"},
+        "trident_health": {"scans": 0, "angel": 0, "yahoo": 0, "fail": 0, "last_status": "NONE"},
     }
 
 
@@ -73,6 +81,56 @@ def save_state(state):
     state["engine_version"] = BOT_VERSION
     with open(STATE_FILE, "w", encoding="utf-8") as f:
         json.dump(state, f, indent=2)
+
+
+def _record_engine_health(state, key, feed_source, status_reason="OK"):
+    """Har 3m scan ka real-work counter aur last status save kare."""
+    h = state.setdefault(
+        key,
+        {"scans": 0, "angel": 0, "yahoo": 0, "fail": 0, "last_status": "NONE"},
+    )
+    h["scans"] += 1
+    if feed_source in ("ANGEL", "ANGEL_ONE"):
+        h["angel"] += 1
+    elif feed_source in ("YAHOO", "YAHOO_BACKUP"):
+        h["yahoo"] += 1
+    else:
+        h["fail"] += 1
+    h["last_status"] = str(status_reason)[:60]
+    return h
+
+
+def _fetch_trident_bars_yahoo(symbol="^NSEI", range_str="5d"):
+    """Yahoo Finance 1m fallback for Trident S&R V1.0 (zero Angel One rate limit)."""
+    url = (
+        f"https://query1.finance.yahoo.com/v8/finance/chart/"
+        f"{urllib.parse.quote(symbol)}?interval=1m&range={range_str}"
+    )
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, timeout=15) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+
+    result = data["chart"]["result"][0]
+    timestamps = result.get("timestamp", [])
+    quote = result["indicators"]["quote"][0]
+    opens = quote.get("open", [])
+    highs = quote.get("high", [])
+    lows = quote.get("low", [])
+    closes = quote.get("close", [])
+
+    bars = []
+    for ts, o, h, l, c in zip(timestamps, opens, highs, lows, closes):
+        if o is None or h is None or l is None or c is None:
+            continue
+        dt_ist = datetime.fromtimestamp(ts, tz=IST)
+        bars.append({
+            "ts": dt_ist.strftime("%Y-%m-%d %H:%M:%S"),
+            "open": round(float(o), 2),
+            "high": round(float(h), 2),
+            "low": round(float(l), 2),
+            "close": round(float(c), 2),
+        })
+    return bars
 
 
 def notify_instant_blocker(state, now_ist, blocker_key, title, detail, spot=0):
@@ -94,9 +152,8 @@ def notify_instant_blocker(state, now_ist, blocker_key, title, detail, spot=0):
 
 def handle_api_health_alert(state, now_ist, health_status, issue_detail="", spot=0):
     """
-    Silent auto-failover for temporary Angel One rate limits when Yahoo Backup is running.
-    Sends Telegram alert ONLY when BOTH primary & backup feeds fail (CRITICAL_DOWN)
-    and sends a single recovery message once restored.
+    ZERO COOLDOWN for CRITICAL_DOWN: Har failure par turant Telegram alert aayega
+    jab tak feed restore na ho.
     """
     time_str = now_ist.strftime("%I:%M %p IST")
     was_critical = state.get("critical_alert_sent", False)
@@ -131,17 +188,16 @@ def handle_api_health_alert(state, now_ist, health_status, issue_detail="", spot
         save_state(state)
         return
 
-    # CRITICAL_DOWN: both primary & backup failed
+    # CRITICAL_DOWN: ZERO COOLDOWN — har baar turant notify karo
     state["api_health_state"] = "CRITICAL_DOWN"
     state["last_api_issue"] = issue_detail
-    if not was_critical:
-        msg = (
-            f"🚨 <b>INSTANT BOT HEALTH ALERT ({time_str})</b>\n"
-            f"❌ <b>Issue:</b> {issue_detail or 'Both Primary & Backup Data feeds unavailable'}\n"
-            f"🔄 <b>Action:</b> Auto-retry active every 5 mins. Will notify once restored."
-        )
-        if send_telegram_message(msg):
-            state["critical_alert_sent"] = True
+    msg = (
+        f"🚨 <b>INSTANT BOT HEALTH ALERT ({time_str})</b>\n"
+        f"❌ <b>Issue:</b> {issue_detail or 'Both Primary & Backup Data feeds unavailable'}\n"
+        f"<i>(No cooldown — problem fix hone tak alert aayega)</i>"
+    )
+    if send_telegram_message(msg):
+        state["critical_alert_sent"] = True
     save_state(state)
 
 
@@ -275,6 +331,13 @@ def maybe_send_hourly_report(now_ist, state, spot, sl_hits_today):
     if state.get("last_hourly_report_slot") == slot_key:
         return
 
+    h = state.get("v77_health", {})
+    health_line = (
+        f"🩺 <b>Engine Health:</b> Scans: <code>{h.get('scans', 0)}</code> | "
+        f"Angel: <code>{h.get('angel', 0)}</code> | Yahoo: <code>{h.get('yahoo', 0)}</code> | "
+        f"Fail: <code>{h.get('fail', 0)}</code> | Last: <code>{h.get('last_status', 'NONE')}</code>"
+    )
+
     window_label = f"{hour - 1:02d}:00 – {hour:02d}:00"
     all_trades = state.get("trades", [])
     hour_trades = [t for t in all_trades if t.get("hour") == hour - 1]
@@ -291,6 +354,7 @@ def maybe_send_hourly_report(now_ist, state, spot, sl_hits_today):
         report_msg = (
             f"📊 <b>{BOT_VERSION} HOURLY BOT AUDIT ({window_label})</b>\n"
             f"📍 Current NIFTY Spot: <b>{spot}</b>\n"
+            f"{health_line}\n"
             f"🔢 Trades Given (Last 1 Hr): <b>{len(hour_trades)}</b> | Targets Hit: <b>{perfect_count}</b>\n\n"
             f"{trades_summary}\n\n"
             f"📈 Total Trades Today: <b>{len(all_trades)}</b> | SL Hits: <b>{sl_hits_today}</b>"
@@ -302,6 +366,7 @@ def maybe_send_hourly_report(now_ist, state, spot, sl_hits_today):
         report_msg = (
             f"📊 <b>{BOT_VERSION} HOURLY BOT AUDIT ({window_label})</b>\n"
             f"📍 Current NIFTY Spot: <b>{spot}</b>\n"
+            f"{health_line}\n"
             f"🔢 Trades Given (Last 1 Hr): <b>0</b>\n\n"
             f"❓ <b>Trade Kyun Nahi Diya:</b>\n"
             f"{reason_text}\n\n"
@@ -311,6 +376,7 @@ def maybe_send_hourly_report(now_ist, state, spot, sl_hits_today):
     if send_telegram_message(report_msg):
         state["last_hourly_report_slot"] = slot_key
         state["hourly_no_trade_reasons"] = []
+        state["v77_health"] = {"scans": 0, "angel": 0, "yahoo": 0, "fail": 0, "last_status": "RESET"}
         save_state(state)
 
 
@@ -325,6 +391,13 @@ def maybe_send_trident_hourly_report(now_ist, state, spot):
     if state.get("last_trident_hourly_slot") == slot_key:
         return
 
+    h = state.get("trident_health", {})
+    health_line = (
+        f"🩺 <b>Engine Health:</b> Scans: <code>{h.get('scans', 0)}</code> | "
+        f"Angel: <code>{h.get('angel', 0)}</code> | Yahoo: <code>{h.get('yahoo', 0)}</code> | "
+        f"Fail: <code>{h.get('fail', 0)}</code> | Last: <code>{h.get('last_status', 'NONE')}</code>"
+    )
+
     window_label = f"{hour - 1:02d}:15 – {hour:02d}:15"
     statuses = state.get("trident_hourly_statuses", [])
     unique_statuses = list(dict.fromkeys([s.split(": ", 1)[-1] for s in statuses[-10:]]))[:4]
@@ -332,7 +405,8 @@ def maybe_send_trident_hourly_report(now_ist, state, spot):
 
     report_msg = (
         f"🔱 <b>TRIDENT S&R V1.0 HOURLY AUDIT ({window_label})</b>\n"
-        f"📍 Current NIFTY Spot: <b>{spot}</b>\n\n"
+        f"📍 Current NIFTY Spot: <b>{spot}</b>\n"
+        f"{health_line}\n\n"
         f"📋 <b>Last 1 Hr Scan Summary:</b>\n"
         f"{status_text}"
     )
@@ -340,19 +414,21 @@ def maybe_send_trident_hourly_report(now_ist, state, spot):
     if send_telegram_message(report_msg):
         state["last_trident_hourly_slot"] = slot_key
         state["trident_hourly_statuses"] = []
+        state["trident_health"] = {"scans": 0, "angel": 0, "yahoo": 0, "fail": 0, "last_status": "RESET"}
         save_state(state)
 
 
 def notify_health_issue(state, now_ist, issue_key, msg_text):
-    """Send Telegram health warning with 30-min anti-spam cooldown."""
+    """ZERO COOLDOWN: Har error/feed fail par turant Telegram alert."""
     try:
         health = state.setdefault("health_alerts", {})
-        last_ts = health.get(issue_key, 0)
-        now_ts = int(now_ist.timestamp())
-        if now_ts - last_ts >= 1800:
-            if send_telegram_message(f"⚠️ *BOT HEALTH ALERT*\n{msg_text}\n🕒 _{now_ist.strftime('%H:%M:%S IST')}_"):
-                health[issue_key] = now_ts
-                save_state(state)
+        if send_telegram_message(
+            f"🚨 <b>BOT HEALTH ALERT</b>\n"
+            f"{msg_text}\n"
+            f"🕒 <i>{now_ist.strftime('%H:%M:%S IST')} (No cooldown)</i>"
+        ):
+            health[issue_key] = int(now_ist.timestamp())
+            save_state(state)
     except Exception as _he:
         print(f"[HealthNotifyErr] {_he}")
 
@@ -362,7 +438,11 @@ def notify_health_recovered(state, now_ist, issue_key, msg_text):
     try:
         health = state.get("health_alerts", {})
         if health.get(issue_key, 0) > 0:
-            if send_telegram_message(f"✅ *BOT HEALTH RECOVERED*\n{msg_text}\n🕒 _{now_ist.strftime('%H:%M:%S IST')}_"):
+            if send_telegram_message(
+                f"✅ <b>BOT HEALTH RECOVERED</b>\n"
+                f"{msg_text}\n"
+                f"🕒 <i>{now_ist.strftime('%H:%M:%S IST')}</i>"
+            ):
                 health[issue_key] = 0
                 save_state(state)
     except Exception as _re:
@@ -396,18 +476,21 @@ def run_single_cloud_check():
         err_msg = f"SmartAPI Login Failed: {e}"
         print(f"⚠️ {err_msg}")
         state["hourly_no_trade_reasons"].append(f"{now_ist.strftime('%H:%M')}: {err_msg}")
+        _record_engine_health(state, "v77_health", "NONE", "LOGIN_FAIL")
         handle_api_health_alert(state, now_ist, "CRITICAL_DOWN", issue_detail=err_msg)
         save_state(state)
         return
 
-    # 1. 9:00 AM Good Morning Alert
-    if not state.get("morning_alert_sent", False):
+    # 1. 9:00 AM Good Morning Alert (guarded to 08:45–09:35 so Render restarts never spam mid-day)
+    if not state.get("morning_alert_sent", False) and (845 <= current_hhmm <= 935):
         try:
             probe = evaluate_nifty_setup(smart_api, mode="INTRADAY", persisted_state=state.get("v77_state"))
         except Exception as e:
             probe = {"data_source": "FAILED", "api_warning": str(e)}
 
         spot = probe.get("spot", 0)
+        if spot and spot > 0:
+            state["last_known_spot"] = spot
         pdh = probe.get("pdh", 0)
         pdl = probe.get("pdl", 0)
         pdc = probe.get("pdc", 0)
@@ -442,7 +525,9 @@ def run_single_cloud_check():
         save_state(state)
         return
 
+    # Run Trident S&R V1.0 first, then pause 2s to reduce Angel One rate-limit collisions
     run_trident_cloud_step(smart_api, now_ist, state)
+    time.sleep(2.0)
 
     if is_blocked:
         print(f"Scan Result: NO_TRADE ({block_reason})")
@@ -472,6 +557,7 @@ def run_single_cloud_check():
         err_msg = f"Strategy Scan Exception: {e}"
         print(f"⚠️ {err_msg}")
         state["hourly_no_trade_reasons"].append(f"{now_ist.strftime('%H:%M')}: {err_msg}")
+        _record_engine_health(state, "v77_health", "NONE", f"ERR: {str(e)[:40]}")
         handle_api_health_alert(state, now_ist, "CRITICAL_DOWN", issue_detail=err_msg)
         save_state(state)
         return
@@ -479,7 +565,10 @@ def run_single_cloud_check():
     if setup.get("v77_state"):
         state["v77_state"] = setup["v77_state"]
 
-    spot = setup.get("spot", 0)
+    spot = setup.get("spot", 0) or state.get("last_known_spot", 0.0)
+    if setup.get("spot", 0) > 0:
+        state["last_known_spot"] = setup["spot"]
+
     data_source = setup.get("data_source", "FAILED")
     api_warning = setup.get("api_warning", "")
 
@@ -490,16 +579,21 @@ def run_single_cloud_check():
     else:
         handle_api_health_alert(state, now_ist, "CRITICAL_DOWN", issue_detail=api_warning or setup.get("reason", ""), spot=spot)
 
-    trades_today = state.get("trades", [])
-    sl_hits_today = count_sl_hits_today(trades_today, spot, now_ist) if spot > 0 else 0
-
-    if setup.get("status") != "POTENTIAL_SETUP":
+    v77_status = setup.get("status", "UNKNOWN")
+    if v77_status != "POTENTIAL_SETUP":
         reason = setup.get("reason", "No valid V7.7 setup")
+        _record_engine_health(state, "v77_health", data_source, reason)
         print(f"Scan Result: NO_TRADE ({reason})")
         state["hourly_no_trade_reasons"].append(f"{now_ist.strftime('%H:%M')}: {reason}")
         save_state(state)
+        trades_today = state.get("trades", [])
+        sl_hits_today = count_sl_hits_today(trades_today, spot, now_ist) if spot > 0 else 0
         maybe_send_hourly_report(now_ist, state, spot, sl_hits_today)
         return
+
+    _record_engine_health(state, "v77_health", data_source, "SIGNAL")
+    trades_today = state.get("trades", [])
+    sl_hits_today = count_sl_hits_today(trades_today, spot, now_ist) if spot > 0 else 0
 
     # Send Live Signal Alert directly (100% Pure Python V7.7)
     alert_msg = format_v77_signal_alert(setup)
@@ -526,6 +620,12 @@ def run_single_cloud_check():
 
 
 def run_trident_cloud_step(smart_api, now_ist, state):
+    bars_1m = []
+    feed_source = "NONE"
+    spot = state.get("last_known_spot", 0.0)
+    angel_err = None
+    yahoo_err = None
+
     try:
         from trident_engine import evaluate_trident_live
         start_ist = now_ist - timedelta(days=5)
@@ -536,32 +636,110 @@ def run_trident_cloud_step(smart_api, now_ist, state):
             "fromdate": start_ist.strftime("%Y-%m-%d 09:15"),
             "todate": now_ist.strftime("%Y-%m-%d %H:%M"),
         }
-        time.sleep(0.6)
-        resp = smart_api.getCandleData(params)
-        raw = resp.get("data", []) if isinstance(resp, dict) else []
-        if not raw:
-            time.sleep(1.5)
+
+        # 1) Primary: Angel One SmartAPI
+        try:
+            time.sleep(0.6)
             resp = smart_api.getCandleData(params)
             raw = resp.get("data", []) if isinstance(resp, dict) else []
-        bars_1m = [
-            {"ts": r[0], "open": float(r[1]), "high": float(r[2]), "low": float(r[3]), "close": float(r[4])}
-            for r in raw if len(r) >= 5
-        ]
+            if not raw:
+                time.sleep(1.5)
+                resp = smart_api.getCandleData(params)
+                raw = resp.get("data", []) if isinstance(resp, dict) else []
+            bars_1m = [
+                {
+                    "ts": str(r[0]).replace("T", " ")[:19],
+                    "open": float(r[1]),
+                    "high": float(r[2]),
+                    "low": float(r[3]),
+                    "close": float(r[4]),
+                }
+                for r in raw if len(r) >= 5
+            ]
+            if bars_1m:
+                feed_source = "ANGEL"
+        except Exception as ae:
+            angel_err = str(ae)[:120]
+            print(f"Trident Angel feed warning: {angel_err}")
+
+        # 2) Fallback: Yahoo Finance ^NSEI (zero Angel One rate limit)
+        if not bars_1m:
+            try:
+                bars_1m = _fetch_trident_bars_yahoo("^NSEI", range_str="5d")
+                if bars_1m:
+                    feed_source = "YAHOO"
+                    print("🛡️ Trident switched to Yahoo Finance (^NSEI) Backup Feed.")
+            except Exception as ye:
+                yahoo_err = str(ye)[:120]
+                print(f"Trident Yahoo backup warning: {yahoo_err}")
+
+        # 3) Evaluate Trident Engine + Track Real Work
         if bars_1m:
-            res = evaluate_trident_live(bars_1m, smart_api, dry_run=False)
+            spot = bars_1m[-1]["close"]
+            state["last_known_spot"] = spot
+            notify_health_recovered(state, now_ist, "trident_feed", "Trident S&R V1.0 data feed recovered.")
+
+            res = evaluate_trident_live(
+                bars_1m,
+                smart_api if feed_source == "ANGEL" else None,
+                dry_run=False,
+            )
             status = res.get("status", "UNKNOWN") if isinstance(res, dict) else str(res)
             reason = res.get("reason", status) if isinstance(res, dict) else status
-            print(f"Trident V1.0 Cloud Status: {status}")
+            print(f"Trident V1.0 Cloud Status ({feed_source}): {status}")
 
+            _record_engine_health(state, "trident_health", feed_source, status)
             state.setdefault("trident_hourly_statuses", []).append(
                 f"{now_ist.strftime('%H:%M')}: {reason}"
             )
-            save_state(state)
 
-            spot = bars_1m[-1]["close"]
-            maybe_send_trident_hourly_report(now_ist, state, spot)
+            # Cosmetic fix: clean duplicate "PE PE" / "CE CE" if Trident returns a message
+            if isinstance(res, dict) and res.get("status") == "SIGNAL":
+                msg = res.get("message", "")
+                if msg:
+                    msg = msg.replace(" PE PE", " PE").replace(" CE CE", " CE")
+                    send_telegram_message(msg)
+        else:
+            _record_engine_health(state, "trident_health", "NONE", "DATA_FAIL")
+            state.setdefault("trident_hourly_statuses", []).append(
+                f"{now_ist.strftime('%H:%M')}: DATA_FAIL (Angel + Yahoo)"
+            )
+            notify_health_issue(
+                state,
+                now_ist,
+                "trident_feed",
+                f"<b>Trident S&R V1.0:</b> Dono feeds fail ho gaye.\n"
+                f"Angel: <code>{angel_err or 'empty'}</code>\n"
+                f"Yahoo: <code>{yahoo_err or 'empty'}</code>",
+            )
+
+        save_state(state)
+
     except Exception as e:
         print(f"Trident V1.0 Cloud Warning: {e}")
+        _record_engine_health(state, "trident_health", "NONE", f"ERR: {str(e)[:40]}")
+        state.setdefault("trident_hourly_statuses", []).append(
+            f"{now_ist.strftime('%H:%M')}: ERR ({str(e)[:60]})"
+        )
+        notify_health_issue(
+            state,
+            now_ist,
+            "trident_exc",
+            f"<b>Trident S&R V1.0 Exception:</b>\n<code>{str(e)[:200]}</code>",
+        )
+        save_state(state)
+
+    # 4) ALWAYS run Trident :15 audit check outside `if bars_1m:`
+    try:
+        maybe_send_trident_hourly_report(now_ist, state, spot)
+    except Exception as he:
+        print(f"Trident hourly report warning: {he}")
+        notify_health_issue(
+            state,
+            now_ist,
+            "trident_audit",
+            f"<b>Trident S&R V1.0 Audit Error:</b>\n<code>{str(he)[:200]}</code>",
+        )
 
 
 if __name__ == "__main__":
