@@ -117,6 +117,7 @@ def _load_state(today_str):
         "sl_today": 0,
         "open_trade": None,
         "signals_sent": 0,
+        "zone_cooldowns": {},
     }
 
 
@@ -326,10 +327,10 @@ def evaluate_trident_live(bars_1m, smart_api=None, dry_run=False):
 
     in_trade_now = st.get("open_trade") is not None
 
-    # Entry Scan Guards (MAX_SL_DAY and COOLDOWN are OFF)
-    # if st.get("sl_today", 0) >= 2:
-    #     _save_state(st)
-    #     return {"status": "MAX_SL_DAY"}
+    # Entry Scan Guards (TRIDENT_G20)
+    if st.get("sl_today", 0) >= 2:
+        _save_state(st)
+        return {"status": "MAX_SL_DAY"}
     if t_str < "09:30" or t_str > "14:55":
         _save_state(st)
         return {"status": "IN_TRADE", "update": closed_msg} if in_trade_now else {"status": "OUTSIDE_WINDOW", "time": t_str}
@@ -439,7 +440,17 @@ def evaluate_trident_live(bars_1m, smart_api=None, dry_run=False):
             return {"status": "IN_TRADE_HOLD_CONFIRM", "update": hold_msg}
         _save_state(st)
         return {"status": "IN_TRADE", "update": closed_msg}
+    # 20-minute same zone + side cooldown
+    zone_cooldowns = st.setdefault("zone_cooldowns", {})
+    zk = f"{zname}|{side}"
+    prev_zk_ts = zone_cooldowns.get(zk)
+    if prev_zk_ts:
+        prev_zk_dt = datetime.strptime(prev_zk_ts, "%Y-%m-%d %H:%M:%S")
+        if (end_3m - prev_zk_dt).total_seconds() < 1200:
+            _save_state(st)
+            return {"status": "ZONE_COOLDOWN", "zone": zname}
 
+    zone_cooldowns[zk] = end_3m.strftime("%Y-%m-%d %H:%M:%S")
     strike = get_itm_strike(en, side)
     opt_ltp, opt_sym = _fetch_option_ltp(smart_api, strike, side)
 
