@@ -2,29 +2,48 @@ name: NIFTY AI Signal Bot (Cloud Runner)
 
 on:
   workflow_dispatch:
-    
+
 permissions:
   contents: write
+
 concurrency:
   group: nifty-bot-live-scan
   cancel-in-progress: false
+
 jobs:
   run-signal-bot:
     runs-on: ubuntu-latest
 
     steps:
+      - name: Check Market Days & Hours (IST)
+        id: guard
+        run: |
+          DAY=$(TZ='Asia/Kolkata' date +%u)
+          HHMM=$(TZ='Asia/Kolkata' date +%H%M)
+          echo "IST Day: $DAY | HHMM: $HHMM"
+          if [ "$DAY" -ge 6 ] || [ "$HHMM" -lt 0855 ] || [ "$HHMM" -gt 1540 ]; then
+            echo "run=false" >> $GITHUB_OUTPUT
+            echo "Outside market window (Mon-Fri 08:55-15:40 IST). Skipping."
+          else
+            echo "run=true" >> $GITHUB_OUTPUT
+          fi
+
       - name: Checkout repository
+        if: steps.guard.outputs.run == 'true'
         uses: actions/checkout@v4
 
       - name: Set up Python 3.11
+        if: steps.guard.outputs.run == 'true'
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
 
       - name: Install dependencies
+        if: steps.guard.outputs.run == 'true'
         run: pip install -r requirements.txt
 
       - name: Run NIFTY AI Signal Check
+        if: steps.guard.outputs.run == 'true'
         env:
           ANGEL_API_KEY: ${{ secrets.ANGEL_API_KEY }}
           ANGEL_CLIENT_ID: ${{ secrets.ANGEL_CLIENT_ID }}
@@ -38,6 +57,7 @@ jobs:
         run: python cloud_runner.py
 
       - name: Save daily state
+        if: steps.guard.outputs.run == 'true'
         run: |
           git config --local user.email "bot@nifty-signal.local"
           git config --local user.name "NiftySignalBot"
