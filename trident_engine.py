@@ -253,11 +253,11 @@ def evaluate_trident_live(bars_1m, smart_api=None, dry_run=False):
     bear_15m = (last_b15["close"] < ema20_15m) and (last_b15["close"] <= last_b15["open"])
 
     # Manage active trade state & send clean exit/trail alerts
+    closed_msg = None
     open_tr = st.get("open_trade")
     if open_tr is not None:
         en = open_tr["entry"]
         side = open_tr["side"]
-        closed_msg = None
 
         if side == "CE":
             if last_b3["low"] <= open_tr["active_sl"]:
@@ -321,21 +321,21 @@ def evaluate_trident_live(bars_1m, smart_api=None, dry_run=False):
         if closed_msg and not dry_run:
             send_telegram_message(closed_msg)
         _save_state(st)
-        if st.get("open_trade") is not None:
-            return {"status": "IN_TRADE", "update": closed_msg}
 
-    # Entry Scan Guards
-    if st.get("sl_today", 0) >= 2:
-        _save_state(st)
-        return {"status": "MAX_SL_DAY"}
+    in_trade_now = st.get("open_trade") is not None
+
+    # Entry Scan Guards (MAX_SL_DAY and COOLDOWN are OFF)
+    # if st.get("sl_today", 0) >= 2:
+    #     _save_state(st)
+    #     return {"status": "MAX_SL_DAY"}
     if t_str < "09:30" or t_str > "14:55":
         _save_state(st)
-        return {"status": "OUTSIDE_WINDOW", "time": t_str}
-    if st.get("last_sig_ts"):
-        prev_sig_dt = datetime.strptime(st["last_sig_ts"], "%Y-%m-%d %H:%M:%S")
-        if (end_3m - prev_sig_dt).total_seconds() < 1200:
-            _save_state(st)
-            return {"status": "COOLDOWN"}
+        return {"status": "IN_TRADE", "update": closed_msg} if in_trade_now else {"status": "OUTSIDE_WINDOW", "time": t_str}
+    # if st.get("last_sig_ts"):
+    #     prev_sig_dt = datetime.strptime(st["last_sig_ts"], "%Y-%m-%d %H:%M:%S")
+    #     if (end_3m - prev_sig_dt).total_seconds() < 1200:
+    #         _save_state(st)
+    #         return {"status": "COOLDOWN"}
 
     b3, prev1, prev2 = bars_3m[-1], bars_3m[-2], bars_3m[-3]
     c, o, h, l = b3["close"], b3["open"], b3["high"], b3["low"]
@@ -343,7 +343,7 @@ def evaluate_trident_live(bars_1m, smart_api=None, dry_run=False):
     body = abs(c - o)
     if body < 6.0 or (body / rng) < 0.55:
         _save_state(st)
-        return {"status": "WEAK_CANDLE"}
+        return {"status": "IN_TRADE", "update": closed_msg} if in_trade_now else {"status": "WEAK_CANDLE"}
 
     days_sorted = sorted(by_day_5m.keys())
     prev_days = [by_day_5m[d] for d in days_sorted if d < today_str][-3:]
@@ -409,9 +409,27 @@ def evaluate_trident_live(bars_1m, smart_api=None, dry_run=False):
 
     if sig is None:
         _save_state(st)
-        return {"status": "NO_SETUP", "time": t_str}
+        return {"status": "IN_TRADE", "update": closed_msg} if in_trade_now else {"status": "NO_SETUP", "time": t_str}
 
     side, stype, zname, en, sl, t1, t2, t3, stage, t3_init, room = sig
+
+    # IN_TRADE: Block new entry, but send Hold Confirmation if signal is in the same direction
+    if in_trade_now:
+        cur_tr = st["open_trade"]
+        if side == cur_tr["side"]:
+            hold_msg = (
+                f"🔱 <b>TRIDENT HOLD CONFIRMATION ({side})</b> | <i>{t_str} IST</i>\n"
+                f"📌 Same-direction setup confirmed: <b>{stype}</b> @ <code>{en:.2f}</code>\n"
+                f"🧱 <b>Zone:</b> <code>{zname}</code> | <b>Active Trade:</b> NIFTY {cur_tr['strike']} {cur_tr['side']}\n"
+                f"💡 <i>Hold existing trade with trailed SL — no new entry added.</i>"
+            )
+            if not dry_run:
+                send_telegram_message(hold_msg)
+            _save_state(st)
+            return {"status": "IN_TRADE_HOLD_CONFIRM", "update": hold_msg}
+        _save_state(st)
+        return {"status": "IN_TRADE", "update": closed_msg}
+
     strike = get_itm_strike(en, side)
     opt_ltp, opt_sym = _fetch_option_ltp(smart_api, strike, side)
 
