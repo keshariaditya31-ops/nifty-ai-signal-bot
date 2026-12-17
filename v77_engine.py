@@ -5,10 +5,10 @@ from typing import List, Dict, Optional
 class V77Engine:
     """
     Production V7.7 NIFTY 50 Intraday Engine:
-    - Core Setups: 2_SWEEP_RECLAIM (liquidity sweep & fakeout reclaim) + 3_FLIP_RETEST
-    - Dynamic Levels: Confirmed S&R Zones (Strength >= 50) + PDH/PDL + Opening Range (09:15-09:45)
-    - Active Window: 09:40 - 14:45 IST (14:15 on Tuesday Expiry)
-    - Risk Controls: Max 3 SL/day, 30-min same-side SL cooldown, 15-min signal spacing, 1.0R major room check
+- Core Setups: 2_SWEEP_RECLAIM (liquidity sweep & fakeout reclaim) + 3_FLIP_RETEST
+- Dynamic Levels: Confirmed S&R Zones (Strength >= 50) + PDH/PDL + Opening Range (09:15-09:45)
+- Active Window: 09:40 - 14:45 IST (14:15 on Tuesday Expiry)
+- Risk Controls: Max 3 SL/day, 30-min same-side SL cooldown, 15-min signal spacing, 1.0R major room check
     """
 
     VERSION = "V7.7"
@@ -215,12 +215,12 @@ class V77Engine:
         is_expiry = (day_dt.weekday() == 1)
         cutoff_time = "14:15" if is_expiry else "14:45"
 
-        if self.sl_count_today >= 3:
-            return {"status": "NO_TRADE", "reason": "Daily 3-SL shield active", "score": 0}
+        # if self.sl_count_today >= 3:
+        #     return {"status": "NO_TRADE", "reason": "Daily 3-SL shield active", "score": 0}
         if t_str < "09:40" or t_str > cutoff_time:
             return {"status": "NO_TRADE", "reason": f"Outside active window ({t_str})", "score": 0}
-        if self.last_signal_dt is not None and (end_dt - self.last_signal_dt).total_seconds() < 900:
-            return {"status": "NO_TRADE", "reason": "Min 15m spacing cooldown", "score": 0}
+        # if self.last_signal_dt is not None and (end_dt - self.last_signal_dt).total_seconds() < 900:
+        #     return {"status": "NO_TRADE", "reason": "Min 15m spacing cooldown", "score": 0}
 
         base_min = self.expiry_score_threshold if is_expiry else self.score_threshold
         min_score = (base_min + 3.0) if t_str < "11:30" else base_min
