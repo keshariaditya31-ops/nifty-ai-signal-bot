@@ -129,10 +129,12 @@ def _save_state(st):
 
 
 def _fetch_option_ltp(smart_api, strike, side):
+    # strike already includes CE/PE (e.g. "25550 CE"), so never append side again
+    clean_strike = str(strike).replace(" PE PE", " PE").replace(" CE CE", " CE").strip()
     if smart_api is None:
-        return None, f"NIFTY {strike} {side}"
+        return None, f"NIFTY {clean_strike}"
     try:
-        res = smart_api.searchScrip("NFO", f"NIFTY {strike} {side}")
+        res = smart_api.searchScrip("NFO", f"NIFTY {clean_strike}")
         if isinstance(res, dict) and res.get("status") and res.get("data"):
             # Pick nearest weekly/monthly NIFTY option contract
             cands = [x for x in res["data"] if x.get("tradingsymbol", "").startswith("NIFTY") and x.get("tradingsymbol", "").endswith(side)]
@@ -145,7 +147,7 @@ def _fetch_option_ltp(smart_api, strike, side):
                     return float(ltp_resp["data"]["ltp"]), sym
     except Exception:
         pass
-    return None, f"NIFTY {strike} {side}"
+    return None, f"NIFTY {clean_strike}"
 
 
 def _format_trident_card(sig, opt_sym, opt_ltp):
