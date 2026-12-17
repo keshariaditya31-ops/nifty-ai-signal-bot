@@ -42,6 +42,8 @@ def load_state(today_str):
                 data.setdefault("backup_streak", 0)
                 data.setdefault("notified_blockers", [])
                 data.setdefault("v77_state", {})
+                data.setdefault("last_trident_hourly_slot", None)
+                data.setdefault("trident_hourly_statuses", [])
                 return data
         except Exception:
             pass
@@ -53,6 +55,8 @@ def load_state(today_str):
         "macro_events": None,
         "last_signal_time": None,
         "last_hourly_report_slot": None,
+        "last_trident_hourly_slot": None,
+        "trident_hourly_statuses": [],
         "off_day_heartbeats": [],
         "trades": [],
         "hourly_no_trade_reasons": [],
@@ -310,6 +314,34 @@ def maybe_send_hourly_report(now_ist, state, spot, sl_hits_today):
         save_state(state)
 
 
+def maybe_send_trident_hourly_report(now_ist, state, spot):
+    if now_ist.minute < 15 or now_ist.minute > 25:
+        return
+    hour = now_ist.hour
+    if hour < 10 or hour > 15:
+        return
+
+    slot_key = f"{hour:02d}:15"
+    if state.get("last_trident_hourly_slot") == slot_key:
+        return
+
+    window_label = f"{hour - 1:02d}:15 – {hour:02d}:15"
+    statuses = state.get("trident_hourly_statuses", [])
+    unique_statuses = list(dict.fromkeys([s.split(": ", 1)[-1] for s in statuses[-10:]]))[:4]
+    status_text = "\n".join([f"• {s}" for s in unique_statuses]) if unique_statuses else "• Scanning 3m/5m/15m S&R zones"
+
+    report_msg = (
+        f"🔱 <b>TRIDENT S&R V1.0 HOURLY AUDIT ({window_label})</b>\n"
+        f"📍 Current NIFTY Spot: <b>{spot}</b>\n\n"
+        f"📋 <b>Last 1 Hr Scan Summary:</b>\n"
+        f"{status_text}"
+    )
+
+    if send_telegram_message(report_msg):
+        state["last_trident_hourly_slot"] = slot_key
+        state["trident_hourly_statuses"] = []
+        save_state(state)
+
 
 def notify_health_issue(state, now_ist, issue_key, msg_text):
     """Send Telegram health warning with 30-min anti-spam cooldown."""
@@ -324,6 +356,7 @@ def notify_health_issue(state, now_ist, issue_key, msg_text):
     except Exception as _he:
         print(f"[HealthNotifyErr] {_he}")
 
+
 def notify_health_recovered(state, now_ist, issue_key, msg_text):
     """Notify once when a previously alerted issue recovers."""
     try:
@@ -334,6 +367,7 @@ def notify_health_recovered(state, now_ist, issue_key, msg_text):
                 save_state(state)
     except Exception as _re:
         print(f"[HealthRecoverErr] {_re}")
+
 
 def run_single_cloud_check():
     now_ist = datetime.now(IST)
@@ -408,7 +442,7 @@ def run_single_cloud_check():
         save_state(state)
         return
 
-    run_trident_cloud_step(smart_api, now_ist)
+    run_trident_cloud_step(smart_api, now_ist, state)
 
     if is_blocked:
         print(f"Scan Result: NO_TRADE ({block_reason})")
@@ -491,9 +525,7 @@ def run_single_cloud_check():
     maybe_send_hourly_report(now_ist, state, spot, sl_hits_today)
 
 
-
-
-def run_trident_cloud_step(smart_api, now_ist):
+def run_trident_cloud_step(smart_api, now_ist, state):
     try:
         from trident_engine import evaluate_trident_live
         start_ist = now_ist - timedelta(days=5)
@@ -511,10 +543,23 @@ def run_trident_cloud_step(smart_api, now_ist):
             time.sleep(1.5)
             resp = smart_api.getCandleData(params)
             raw = resp.get("data", []) if isinstance(resp, dict) else []
-        bars_1m = [{"ts": r[0], "open": float(r[1]), "high": float(r[2]), "low": float(r[3]), "close": float(r[4])} for r in raw if len(r) >= 5]
+        bars_1m = [
+            {"ts": r[0], "open": float(r[1]), "high": float(r[2]), "low": float(r[3]), "close": float(r[4])}
+            for r in raw if len(r) >= 5
+        ]
         if bars_1m:
             res = evaluate_trident_live(bars_1m, smart_api, dry_run=False)
-            print(f"Trident V1.0 Cloud Status: {res.get('status')}")
+            status = res.get("status", "UNKNOWN") if isinstance(res, dict) else str(res)
+            reason = res.get("reason", status) if isinstance(res, dict) else status
+            print(f"Trident V1.0 Cloud Status: {status}")
+
+            state.setdefault("trident_hourly_statuses", []).append(
+                f"{now_ist.strftime('%H:%M')}: {reason}"
+            )
+            save_state(state)
+
+            spot = bars_1m[-1]["close"]
+            maybe_send_trident_hourly_report(now_ist, state, spot)
     except Exception as e:
         print(f"Trident V1.0 Cloud Warning: {e}")
 
