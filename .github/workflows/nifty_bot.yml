@@ -5,7 +5,9 @@ on:
     
 permissions:
   contents: write
-
+concurrency:
+  group: nifty-bot-live-scan
+  cancel-in-progress: false
 jobs:
   run-signal-bot:
     runs-on: ubuntu-latest
