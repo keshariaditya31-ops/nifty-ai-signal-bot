@@ -248,19 +248,31 @@ def _compute_option_levels(oc_data, spot_sl_pts, spot_t1_pts, spot_t2_pts):
     }
 
 
-def evaluate_nifty_setup(smart_api, mode="INTRADAY", persisted_state=None):
+def evaluate_nifty_setup(
+    smart_api,
+    mode="INTRADAY",
+    persisted_state=None,
+    preloaded_m5_candles=None,
+    preloaded_source=None,
+):
     """
     NIFTY OPTIONS KING V7.7 Production Strategy Engine:
-- Multi-day S&R Zone Engine (Zero look-ahead) + PDH/PDL + ORB (09:15-09:45)
-- Market Structure & Regime Router (15m/5m Alignment, Efficiency Ratio, ADX, ATR)
-- V7.7 Liquidity Sweep & Fakeout Reclaim + Zone Flip Retest Engine
-- Dual-Feed Reliability: Angel One Primary + Yahoo Finance (^NSEI) Automatic Backup
+    - Multi-day S&R Zone Engine (Zero look-ahead) + PDH/PDL + ORB (09:15-09:45)
+    - Market Structure & Regime Router (15m/5m Alignment, Efficiency Ratio, ADX, ATR)
+    - V7.7 Liquidity Sweep & Fakeout Reclaim + Zone Flip Retest Engine
+    - Dual-Feed Reliability: Angel One Primary + Yahoo Finance (^NSEI) Automatic Backup
+    - Shared Feed Support: Reuses preloaded 5m candles from Trident when available
     """
     now_ist = datetime.now(IST)
     today_prefix = now_ist.strftime("%Y-%m-%d")
 
     daily_c, src_1d, err_1d = get_daily_candles_cached(smart_api, today_prefix)
-    m5_c, src_5m, err_5m = fetch_candles(smart_api, "NSE", NIFTY_SPOT_TOKEN, "FIVE_MINUTE", 6, allow_backup=True)
+    if preloaded_m5_candles and len(preloaded_m5_candles) >= 40:
+        m5_c = preloaded_m5_candles
+        src_5m = preloaded_source or "ANGEL_ONE"
+        err_5m = ""
+    else:
+        m5_c, src_5m, err_5m = fetch_candles(smart_api, "NSE", NIFTY_SPOT_TOKEN, "FIVE_MINUTE", 6, allow_backup=True)
 
     sources_used = {src_1d, src_5m}
     data_source = "YAHOO_BACKUP" if "YAHOO_BACKUP" in sources_used else ("FAILED" if "FAILED" in sources_used else "ANGEL_ONE")
