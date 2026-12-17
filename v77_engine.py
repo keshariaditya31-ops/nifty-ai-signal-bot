@@ -349,6 +349,7 @@ class V77Engine:
 
             t1_dist = round(min(sl_dist * 1.45, max(sl_dist * 1.15, room_pts * 0.85)), 2)
             t2_dist = round(sl_dist * 2.40, 2)
+            t2_ok = room_pts >= (t2_dist * 0.85)
             max_chase = round(c + (0.35 * atr if side == "CE" else -0.35 * atr), 2)
 
             if side == "CE":
@@ -376,6 +377,9 @@ class V77Engine:
                 "sl_dist": sl_dist,
                 "t1": t1,
                 "t2": t2,
+                "t2_ok": t2_ok,
+                "active_stage": 2 if t2_ok else 1,
+                "room_pts": round(room_pts, 1),
                 "valid_until_sec": 150,
                 "rec_lots": rec_lots,
                 "est_opt_sl": est_opt_sl,

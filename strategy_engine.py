@@ -251,10 +251,10 @@ def _compute_option_levels(oc_data, spot_sl_pts, spot_t1_pts, spot_t2_pts):
 def evaluate_nifty_setup(smart_api, mode="INTRADAY", persisted_state=None):
     """
     NIFTY OPTIONS KING V7.7 Production Strategy Engine:
-    - Multi-day S&R Zone Engine (Zero look-ahead) + PDH/PDL + ORB (09:15-09:45)
-    - Market Structure & Regime Router (15m/5m Alignment, Efficiency Ratio, ADX, ATR)
-    - V7.7 Liquidity Sweep & Fakeout Reclaim + Zone Flip Retest Engine
-    - Dual-Feed Reliability: Angel One Primary + Yahoo Finance (^NSEI) Automatic Backup
+- Multi-day S&R Zone Engine (Zero look-ahead) + PDH/PDL + ORB (09:15-09:45)
+- Market Structure & Regime Router (15m/5m Alignment, Efficiency Ratio, ADX, ATR)
+- V7.7 Liquidity Sweep & Fakeout Reclaim + Zone Flip Retest Engine
+- Dual-Feed Reliability: Angel One Primary + Yahoo Finance (^NSEI) Automatic Backup
     """
     now_ist = datetime.now(IST)
     today_prefix = now_ist.strftime("%Y-%m-%d")
@@ -400,6 +400,9 @@ def evaluate_nifty_setup(smart_api, mode="INTRADAY", persisted_state=None):
         "target_1": sig["t1"],
         "target_2": sig["t2"],
         "target_3": sig["t2"],
+        "t2_ok": sig.get("t2_ok", True),
+        "active_stage": sig.get("active_stage", 2),
+        "room_pts": sig.get("room_pts", 999.0),
         "rr_ratio": f"1:{rr_t1}",
         "score": score,
         "score_tier": tier,
