@@ -192,7 +192,7 @@ def _format_trident_card(sig, opt_sym, opt_ltp):
 
     return (
         f"🔱 <b>NIFTY TRIDENT S&R V1.0</b>\n"
-        f"{side_emoji} <b>BUY NIFTY {sig['strike']} {sig['side']}</b> | <i>{sig['time']} IST</i>\n"
+        f"{side_emoji} <b>BUY NIFTY {sig['strike']}</b> | <i>{sig['time']} IST</i>\n"
         f"━━━━━━━━━━━━━━━━━━━━━━\n"
         f"📌 <b>Setup:</b> {setup_lbl}\n"
         f"🧱 <b>S&R Zone:</b> <code>{sig['zone']}</code> (Room: <code>{sig['room']:.0f} pts</code>)\n"
@@ -264,14 +264,14 @@ def evaluate_trident_live(bars_1m, smart_api=None, dry_run=False):
                 px = open_tr["active_sl"]
                 if not open_tr.get("t1_done"):
                     st["sl_today"] = st.get("sl_today", 0) + 1
-                    closed_msg = f"🛑 <b>TRIDENT SL HIT</b> | NIFTY {open_tr['strike']} CE | Spot: <code>{px:.2f}</code> ({px - en:+.1f} pts)"
+                    closed_msg = f"🛑 <b>TRIDENT SL HIT</b> | NIFTY {open_tr['strike']} | Spot: <code>{px:.2f}</code> ({px - en:+.1f} pts)"
                 else:
-                    closed_msg = f"🔒 <b>TRIDENT TRAIL EXIT</b> | NIFTY {open_tr['strike']} CE | Spot: <code>{px:.2f}</code>"
+                    closed_msg = f"🔒 <b>TRIDENT TRAIL EXIT</b> | NIFTY {open_tr['strike']} | Spot: <code>{px:.2f}</code>"
                 st["open_trade"] = None
             else:
                 if not open_tr.get("t1_done") and last_b3["high"] >= open_tr["t1"]:
                     if open_tr["active_stage"] == 1:
-                        closed_msg = f"✅ <b>TRIDENT T1 FULL BOOK</b> | NIFTY {open_tr['strike']} CE | Spot: <code>{open_tr['t1']:.2f}</code> (+22.0 pts)"
+                        closed_msg = f"✅ <b>TRIDENT T1 FULL BOOK</b> | NIFTY {open_tr['strike']} | Spot: <code>{open_tr['t1']:.2f}</code> (+22.0 pts)"
                         st["open_trade"] = None
                     else:
                         open_tr["t1_done"] = True
@@ -283,24 +283,24 @@ def evaluate_trident_live(bars_1m, smart_api=None, dry_run=False):
                         open_tr["active_sl"] = open_tr["t1"]
                         closed_msg = f"🔥 <b>TRIDENT T2 HIT (+42 pts) — T3 UNLOCKED!</b> | 15m Bullish -> Trail SL to T1 (<code>{open_tr['t1']:.2f}</code>) for T3 (<code>{open_tr['t3']:.2f}</code>)"
                     else:
-                        closed_msg = f"🎯 <b>TRIDENT T2 FULL BOOK (+42 pts)</b> | NIFTY {open_tr['strike']} CE | Spot: <code>{open_tr['t2']:.2f}</code>"
+                        closed_msg = f"🎯 <b>TRIDENT T2 FULL BOOK (+42 pts)</b> | NIFTY {open_tr['strike']} | Spot: <code>{open_tr['t2']:.2f}</code>"
                         st["open_trade"] = None
                 if st.get("open_trade") and open_tr.get("t2_done") and last_b3["high"] >= open_tr["t3"]:
-                    closed_msg = f"🏆 <b>TRIDENT T3 JACKPOT (+65 pts)</b> | NIFTY {open_tr['strike']} CE | Spot: <code>{open_tr['t3']:.2f}</code>"
+                    closed_msg = f"🏆 <b>TRIDENT T3 JACKPOT (+65 pts)</b> | NIFTY {open_tr['strike']} | Spot: <code>{open_tr['t3']:.2f}</code>"
                     st["open_trade"] = None
         else:
             if last_b3["high"] >= open_tr["active_sl"]:
                 px = open_tr["active_sl"]
                 if not open_tr.get("t1_done"):
                     st["sl_today"] = st.get("sl_today", 0) + 1
-                    closed_msg = f"🛑 <b>TRIDENT SL HIT</b> | NIFTY {open_tr['strike']} PE | Spot: <code>{px:.2f}</code> ({en - px:+.1f} pts)"
+                    closed_msg = f"🛑 <b>TRIDENT SL HIT</b> | NIFTY {open_tr['strike']} | Spot: <code>{px:.2f}</code> ({en - px:+.1f} pts)"
                 else:
-                    closed_msg = f"🔒 <b>TRIDENT TRAIL EXIT</b> | NIFTY {open_tr['strike']} PE | Spot: <code>{px:.2f}</code>"
+                    closed_msg = f"🔒 <b>TRIDENT TRAIL EXIT</b> | NIFTY {open_tr['strike']} | Spot: <code>{px:.2f}</code>"
                 st["open_trade"] = None
             else:
                 if not open_tr.get("t1_done") and last_b3["low"] <= open_tr["t1"]:
                     if open_tr["active_stage"] == 1:
-                        closed_msg = f"✅ <b>TRIDENT T1 FULL BOOK</b> | NIFTY {open_tr['strike']} PE | Spot: <code>{open_tr['t1']:.2f}</code> (+22.0 pts)"
+                        closed_msg = f"✅ <b>TRIDENT T1 FULL BOOK</b> | NIFTY {open_tr['strike']} | Spot: <code>{open_tr['t1']:.2f}</code> (+22.0 pts)"
                         st["open_trade"] = None
                     else:
                         open_tr["t1_done"] = True
@@ -312,10 +312,10 @@ def evaluate_trident_live(bars_1m, smart_api=None, dry_run=False):
                         open_tr["active_sl"] = open_tr["t1"]
                         closed_msg = f"🔥 <b>TRIDENT T2 HIT (+42 pts) — T3 UNLOCKED!</b> | 15m Bearish -> Trail SL to T1 (<code>{open_tr['t1']:.2f}</code>) for T3 (<code>{open_tr['t3']:.2f}</code>)"
                     else:
-                        closed_msg = f"🎯 <b>TRIDENT T2 FULL BOOK (+42 pts)</b> | NIFTY {open_tr['strike']} PE | Spot: <code>{open_tr['t2']:.2f}</code>"
+                        closed_msg = f"🎯 <b>TRIDENT T2 FULL BOOK (+42 pts)</b> | NIFTY {open_tr['strike']} | Spot: <code>{open_tr['t2']:.2f}</code>"
                         st["open_trade"] = None
                 if st.get("open_trade") and open_tr.get("t2_done") and last_b3["low"] <= open_tr["t3"]:
-                    closed_msg = f"🏆 <b>TRIDENT T3 JACKPOT (+65 pts)</b> | NIFTY {open_tr['strike']} PE | Spot: <code>{open_tr['t3']:.2f}</code>"
+                    closed_msg = f"🏆 <b>TRIDENT T3 JACKPOT (+65 pts)</b> | NIFTY {open_tr['strike']} | Spot: <code>{open_tr['t3']:.2f}</code>"
                     st["open_trade"] = None
 
         if closed_msg and not dry_run:
@@ -428,7 +428,7 @@ def evaluate_trident_live(bars_1m, smart_api=None, dry_run=False):
             hold_msg = (
                 f"🔱 <b>TRIDENT HOLD CONFIRMATION ({side})</b> | <i>{t_str} IST</i>\n"
                 f"📌 Same-direction setup confirmed: <b>{stype}</b> @ <code>{en:.2f}</code>\n"
-                f"🧱 <b>Zone:</b> <code>{zname}</code> | <b>Active Trade:</b> NIFTY {cur_tr['strike']} {cur_tr['side']}\n"
+                f"🧱 <b>Zone:</b> <code>{zname}</code> | <b>Active Trade:</b> NIFTY {cur_tr['strike']}\n"
                 f"💡 <i>Hold existing trade with trailed SL — no new entry added.</i>"
             )
             if not dry_run:
