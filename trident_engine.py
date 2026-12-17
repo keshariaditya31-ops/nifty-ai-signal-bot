@@ -367,7 +367,9 @@ def evaluate_trident_live(bars_1m, smart_api=None, dry_run=False):
                 t1, t2, t3 = round(c + 22.0, 2), round(c + 42.0, 2), round(c + 65.0, 2)
                 t2_ok = (room >= 38.0) and (bull_5m or c > ema21_5m)
                 t3_init = t2_ok and (room >= 55.0) and bull_15m
-                sig = ("CE", "ZN_BN", f"{tag} ({lv:.1f})", c, round(c - sl_dist, 2), t1, t2, t3, 2 if t2_ok else 1, t3_init, room)
+                stage = 2 if t2_ok else 1
+                sl_dist = min(28.0, round(22.0 / 2.0, 2)) if stage == 1 else max(10.0, min(28.0, sl_dist))
+                sig = ("CE", "ZN_BN", f"{tag} ({lv:.1f})", c, round(c - sl_dist, 2), t1, t2, t3, stage, t3_init, room)
                 break
 
         # 2. Major Resistance Rejection
@@ -380,7 +382,9 @@ def evaluate_trident_live(bars_1m, smart_api=None, dry_run=False):
                 t1, t2, t3 = round(c - 22.0, 2), round(c - 42.0, 2), round(c - 65.0, 2)
                 t2_ok = (room >= 38.0) and (bear_5m or c < ema21_5m)
                 t3_init = t2_ok and (room >= 55.0) and bear_15m
-                sig = ("PE", "ZN_RJ", f"{tag} ({lv:.1f})", c, round(c + sl_dist, 2), t1, t2, t3, 2 if t2_ok else 1, t3_init, room)
+                stage = 2 if t2_ok else 1
+                sl_dist = min(28.0, round(22.0 / 2.0, 2)) if stage == 1 else max(10.0, min(28.0, sl_dist))
+                sig = ("PE", "ZN_RJ", f"{tag} ({lv:.1f})", c, round(c + sl_dist, 2), t1, t2, t3, stage, t3_init, room)
                 break
 
         # 3. Major Zone Breakout
@@ -392,7 +396,9 @@ def evaluate_trident_live(bars_1m, smart_api=None, dry_run=False):
                 t1, t2, t3 = round(c + 22.0, 2), round(c + 42.0, 2), round(c + 65.0, 2)
                 t2_ok = (room >= 38.0)
                 t3_init = t2_ok and (room >= 55.0) and bull_15m
-                sig = ("CE", "ZN_BO", f"{tag} ({lv:.1f})", c, round(c - sl_dist, 2), t1, t2, t3, 2 if t2_ok else 1, t3_init, room)
+                stage = 2 if t2_ok else 1
+                sl_dist = min(28.0, round(22.0 / 2.0, 2)) if stage == 1 else max(10.0, min(28.0, sl_dist))
+                sig = ("CE", "ZN_BO", f"{tag} ({lv:.1f})", c, round(c - sl_dist, 2), t1, t2, t3, stage, t3_init, room)
                 break
 
         # 4. Major Zone Breakdown
@@ -404,7 +410,9 @@ def evaluate_trident_live(bars_1m, smart_api=None, dry_run=False):
                 t1, t2, t3 = round(c - 22.0, 2), round(c - 42.0, 2), round(c - 65.0, 2)
                 t2_ok = (room >= 38.0)
                 t3_init = t2_ok and (room >= 55.0) and bear_15m
-                sig = ("PE", "ZN_BD", f"{tag} ({lv:.1f})", c, round(c + sl_dist, 2), t1, t2, t3, 2 if t2_ok else 1, t3_init, room)
+                stage = 2 if t2_ok else 1
+                sl_dist = min(28.0, round(22.0 / 2.0, 2)) if stage == 1 else max(10.0, min(28.0, sl_dist))
+                sig = ("PE", "ZN_BD", f"{tag} ({lv:.1f})", c, round(c + sl_dist, 2), t1, t2, t3, stage, t3_init, room)
                 break
 
     if sig is None:

@@ -350,6 +350,10 @@ class V77Engine:
             t1_dist = round(min(sl_dist * 1.45, max(sl_dist * 1.15, room_pts * 0.85)), 2)
             t2_dist = round(sl_dist * 2.40, 2)
             t2_ok = room_pts >= (t2_dist * 0.85)
+            if not t2_ok:
+                sl_dist = min(28.0, round(t1_dist / 2.0, 2))
+            else:
+                sl_dist = min(28.0, sl_dist)
             max_chase = round(c + (0.35 * atr if side == "CE" else -0.35 * atr), 2)
 
             if side == "CE":
