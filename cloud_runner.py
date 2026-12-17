@@ -9,6 +9,7 @@ from telegram_notifier import send_telegram_message
 from macro_filter import get_todays_macro_events, check_macro_blackout
 
 STATE_FILE = "bot_state.json"
+YAHOO_1M_CACHE_FILE = "yahoo_1m_cache.json"
 IST = timezone(timedelta(hours=5, minutes=30))
 BOT_VERSION = "V7.7"
 
@@ -101,36 +102,71 @@ def _record_engine_health(state, key, feed_source, status_reason="OK"):
 
 
 def _fetch_trident_bars_yahoo(symbol="^NSEI", range_str="5d"):
-    """Yahoo Finance 1m fallback for Trident S&R V1.0 (zero Angel One rate limit)."""
-    url = (
-        f"https://query1.finance.yahoo.com/v8/finance/chart/"
-        f"{urllib.parse.quote(symbol)}?interval=1m&range={range_str}"
-    )
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-    with urllib.request.urlopen(req, timeout=15) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
+    """Yahoo Finance 1m fallback with 2-min local cache + query2 fallback for 429 protection."""
+    now_ts = time.time()
+    if os.path.exists(YAHOO_1M_CACHE_FILE):
+        try:
+            with open(YAHOO_1M_CACHE_FILE, "r", encoding="utf-8") as f:
+                cached = json.load(f)
+            if (now_ts - float(cached.get("ts", 0))) < 120 and cached.get("bars"):
+                return cached["bars"]
+        except Exception:
+            pass
 
-    result = data["chart"]["result"][0]
-    timestamps = result.get("timestamp", [])
-    quote = result["indicators"]["quote"][0]
-    opens = quote.get("open", [])
-    highs = quote.get("high", [])
-    lows = quote.get("low", [])
-    closes = quote.get("close", [])
+    hosts = ("query1.finance.yahoo.com", "query2.finance.yahoo.com")
+    headers = {
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) "
+            "Chrome/120.0.0.0 Safari/537.36"
+        )
+    }
+    last_err = None
+    for idx, host in enumerate(hosts):
+        url = (
+            f"https://{host}/v8/finance/chart/"
+            f"{urllib.parse.quote(symbol)}?interval=1m&range={range_str}"
+        )
+        try:
+            if idx > 0:
+                time.sleep(2.5)
+            req = urllib.request.Request(url, headers=headers)
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
 
-    bars = []
-    for ts, o, h, l, c in zip(timestamps, opens, highs, lows, closes):
-        if o is None or h is None or l is None or c is None:
+            result = data["chart"]["result"][0]
+            timestamps = result.get("timestamp", [])
+            quote = result["indicators"]["quote"][0]
+            opens = quote.get("open", [])
+            highs = quote.get("high", [])
+            lows = quote.get("low", [])
+            closes = quote.get("close", [])
+
+            bars = []
+            for ts, o, h, l, c in zip(timestamps, opens, highs, lows, closes):
+                if o is None or h is None or l is None or c is None:
+                    continue
+                dt_ist = datetime.fromtimestamp(ts, tz=IST)
+                bars.append({
+                    "ts": dt_ist.strftime("%Y-%m-%d %H:%M:%S"),
+                    "open": round(float(o), 2),
+                    "high": round(float(h), 2),
+                    "low": round(float(l), 2),
+                    "close": round(float(c), 2),
+                })
+
+            if bars:
+                try:
+                    with open(YAHOO_1M_CACHE_FILE, "w", encoding="utf-8") as f:
+                        json.dump({"ts": now_ts, "bars": bars}, f)
+                except Exception:
+                    pass
+                return bars
+        except Exception as e:
+            last_err = e
             continue
-        dt_ist = datetime.fromtimestamp(ts, tz=IST)
-        bars.append({
-            "ts": dt_ist.strftime("%Y-%m-%d %H:%M:%S"),
-            "open": round(float(o), 2),
-            "high": round(float(h), 2),
-            "low": round(float(l), 2),
-            "close": round(float(c), 2),
-        })
-    return bars
+
+    raise last_err if last_err else RuntimeError("Yahoo 1m feed returned empty bars")
 
 
 def notify_instant_blocker(state, now_ist, blocker_key, title, detail, spot=0):
@@ -637,13 +673,13 @@ def run_trident_cloud_step(smart_api, now_ist, state):
             "todate": now_ist.strftime("%Y-%m-%d %H:%M"),
         }
 
-        # 1) Primary: Angel One SmartAPI
+        # 1) Primary: Angel One SmartAPI (clean spacing to avoid rate limit)
         try:
-            time.sleep(0.6)
+            time.sleep(2.0)
             resp = smart_api.getCandleData(params)
             raw = resp.get("data", []) if isinstance(resp, dict) else []
             if not raw:
-                time.sleep(1.5)
+                time.sleep(3.5)
                 resp = smart_api.getCandleData(params)
                 raw = resp.get("data", []) if isinstance(resp, dict) else []
             bars_1m = [
@@ -662,7 +698,7 @@ def run_trident_cloud_step(smart_api, now_ist, state):
             angel_err = str(ae)[:120]
             print(f"Trident Angel feed warning: {angel_err}")
 
-        # 2) Fallback: Yahoo Finance ^NSEI (zero Angel One rate limit)
+        # 2) Fallback: Yahoo Finance ^NSEI (2-min cache + query2 fallback)
         if not bars_1m:
             try:
                 bars_1m = _fetch_trident_bars_yahoo("^NSEI", range_str="5d")
@@ -679,6 +715,7 @@ def run_trident_cloud_step(smart_api, now_ist, state):
             state["last_known_spot"] = spot
             notify_health_recovered(state, now_ist, "trident_feed", "Trident S&R V1.0 data feed recovered.")
 
+            # NOTE: evaluate_trident_live(..., dry_run=False) already sends the Telegram card!
             res = evaluate_trident_live(
                 bars_1m,
                 smart_api if feed_source == "ANGEL" else None,
@@ -692,13 +729,6 @@ def run_trident_cloud_step(smart_api, now_ist, state):
             state.setdefault("trident_hourly_statuses", []).append(
                 f"{now_ist.strftime('%H:%M')}: {reason}"
             )
-
-            # Cosmetic fix: clean duplicate "PE PE" / "CE CE" if Trident returns a message
-            if isinstance(res, dict) and res.get("status") == "SIGNAL":
-                msg = res.get("message", "")
-                if msg:
-                    msg = msg.replace(" PE PE", " PE").replace(" CE CE", " CE")
-                    send_telegram_message(msg)
         else:
             _record_engine_health(state, "trident_health", "NONE", "DATA_FAIL")
             state.setdefault("trident_hourly_statuses", []).append(
