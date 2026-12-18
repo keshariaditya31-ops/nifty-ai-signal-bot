@@ -324,7 +324,8 @@ def evaluate_trident_live(bars_1m, smart_api=None, dry_run=False):
     c, o, h, l = b3["close"], b3["open"], b3["high"], b3["low"]
     rng = max(0.05, h - l)
     body = abs(c - o)
-    if body < 6.0 or (body / rng) < 0.55:
+    # STRICT FILTER 1: Strong momentum candle
+    if body < 10.0 or (body / rng) < 0.60:
         _save_state(st)
         return {"status": "IN_TRADE", "update": closed_msg} if in_trade_now else {"status": "WEAK_CANDLE"}
 
@@ -340,13 +341,13 @@ def evaluate_trident_live(bars_1m, smart_api=None, dry_run=False):
     for tag, lv in levels:
         buf_lo, buf_hi = lv - 10.0, lv + 10.0
 
-        # 1. Major Support Bounce
+        # 1. Major Support Bounce (STRICT: HTF align + room >= 28.0)
         touched_sup = min(l, prev1["low"], prev2["low"]) <= buf_hi and min(l, prev1["low"], prev2["low"]) >= lv - 16.0
-        if touched_sup and c > o and c > buf_hi and c > ema9_3m and prev1["close"] <= buf_hi + 4.0:
+        if (bull_5m or c > ema20_15m) and touched_sup and c > o and c > buf_hi and c > ema9_3m and prev1["close"] <= buf_hi + 4.0:
             sl_dist = max(16.0, min(23.0, round((c - min(l, prev1["low"], prev2["low"])) + 4.0, 2)))
             next_res = [x[1] for x in levels if x[1] > c + 12.0]
             room = (min(next_res) - c) if next_res else 120.0
-            if room >= 18.0:
+            if room >= 28.0:
                 t1, t2, t3 = round(c + 22.0, 2), round(c + 42.0, 2), round(c + 65.0, 2)
                 t2_ok = (room >= 38.0) and (bull_5m or c > ema21_5m)
                 t3_init = t2_ok and (room >= 55.0) and bull_15m
@@ -355,13 +356,13 @@ def evaluate_trident_live(bars_1m, smart_api=None, dry_run=False):
                 sig = ("CE", "ZN_BN", f"{tag} ({lv:.1f})", c, round(c - sl_dist, 2), t1, t2, t3, stage, t3_init, room)
                 break
 
-        # 2. Major Resistance Rejection
+        # 2. Major Resistance Rejection (STRICT: HTF align + room >= 28.0)
         touched_res = max(h, prev1["high"], prev2["high"]) >= buf_lo and max(h, prev1["high"], prev2["high"]) <= lv + 16.0
-        if touched_res and c < o and c < buf_lo and c < ema9_3m and prev1["close"] >= buf_lo - 4.0:
+        if (bear_5m or c < ema20_15m) and touched_res and c < o and c < buf_lo and c < ema9_3m and prev1["close"] >= buf_lo - 4.0:
             sl_dist = max(16.0, min(23.0, round((max(h, prev1["high"], prev2["high"]) - c) + 4.0, 2)))
             next_sup = [x[1] for x in levels if x[1] < c - 12.0]
             room = (c - max(next_sup)) if next_sup else 120.0
-            if room >= 18.0:
+            if room >= 28.0:
                 t1, t2, t3 = round(c - 22.0, 2), round(c - 42.0, 2), round(c - 65.0, 2)
                 t2_ok = (room >= 38.0) and (bear_5m or c < ema21_5m)
                 t3_init = t2_ok and (room >= 55.0) and bear_15m
@@ -370,12 +371,12 @@ def evaluate_trident_live(bars_1m, smart_api=None, dry_run=False):
                 sig = ("PE", "ZN_RJ", f"{tag} ({lv:.1f})", c, round(c + sl_dist, 2), t1, t2, t3, stage, t3_init, room)
                 break
 
-        # 3. Major Zone Breakout
+        # 3. Major Zone Breakout (STRICT: room >= 28.0)
         if bull_5m and c > o and c > ema9_3m and prev1["close"] <= buf_hi and c > buf_hi + 2.0:
             sl_dist = max(16.0, min(23.0, round((c - min(l, lv)) + 3.0, 2)))
             next_res = [x[1] for x in levels if x[1] > c + 12.0]
             room = (min(next_res) - c) if next_res else 120.0
-            if room >= 18.0:
+            if room >= 28.0:
                 t1, t2, t3 = round(c + 22.0, 2), round(c + 42.0, 2), round(c + 65.0, 2)
                 t2_ok = (room >= 38.0)
                 t3_init = t2_ok and (room >= 55.0) and bull_15m
@@ -384,12 +385,12 @@ def evaluate_trident_live(bars_1m, smart_api=None, dry_run=False):
                 sig = ("CE", "ZN_BO", f"{tag} ({lv:.1f})", c, round(c - sl_dist, 2), t1, t2, t3, stage, t3_init, room)
                 break
 
-        # 4. Major Zone Breakdown
+        # 4. Major Zone Breakdown (STRICT: room >= 28.0)
         if bear_5m and c < o and c < ema9_3m and prev1["close"] >= buf_lo and c < buf_lo - 2.0:
             sl_dist = max(16.0, min(23.0, round((max(h, lv) - c) + 3.0, 2)))
             next_sup = [x[1] for x in levels if x[1] < c - 12.0]
             room = (c - max(next_sup)) if next_sup else 120.0
-            if room >= 18.0:
+            if room >= 28.0:
                 t1, t2, t3 = round(c - 22.0, 2), round(c - 42.0, 2), round(c - 65.0, 2)
                 t2_ok = (room >= 38.0)
                 t3_init = t2_ok and (room >= 55.0) and bear_15m
@@ -421,10 +422,9 @@ def evaluate_trident_live(bars_1m, smart_api=None, dry_run=False):
         _save_state(st)
         return {"status": "IN_TRADE", "update": closed_msg}
 
-    # Global 20-minute cooldown (bypassed ONLY if previous trade hit SL)
+    # Global 20-minute cooldown (applies even after SL hit - No SL Bypass)
     last_sig_ts = st.get("last_sig_ts")
-    last_exit_was_sl = st.get("last_exit_was_sl", False)
-    if last_sig_ts and not last_exit_was_sl:
+    if last_sig_ts:
         prev_sig_dt = datetime.strptime(last_sig_ts, "%Y-%m-%d %H:%M:%S")
         if (end_3m - prev_sig_dt).total_seconds() < 1200:
             _save_state(st)
