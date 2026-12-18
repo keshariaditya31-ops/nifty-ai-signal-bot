@@ -316,7 +316,7 @@ def evaluate_trident_live(bars_1m, smart_api=None, dry_run=False):
     if st.get("sl_today", 0) >= 2:
         _save_state(st)
         return {"status": "MAX_SL_DAY"}
-    if t_str < "09:30" or t_str > "14:55":
+    if t_str < "09:30" or t_str > "14:55" or ("13:00" <= t_str <= "13:59"):
         _save_state(st)
         return {"status": "IN_TRADE", "update": closed_msg} if in_trade_now else {"status": "OUTSIDE_WINDOW", "time": t_str}
 
@@ -371,21 +371,7 @@ def evaluate_trident_live(bars_1m, smart_api=None, dry_run=False):
                 sig = ("PE", "ZN_RJ", f"{tag} ({lv:.1f})", c, round(c + sl_dist, 2), t1, t2, t3, stage, t3_init, room)
                 break
 
-        # 3. Major Zone Breakout (STRICT: room >= 28.0)
-        if bull_5m and c > o and c > ema9_3m and prev1["close"] <= buf_hi and c > buf_hi + 2.0:
-            sl_dist = max(16.0, min(23.0, round((c - min(l, lv)) + 3.0, 2)))
-            next_res = [x[1] for x in levels if x[1] > c + 12.0]
-            room = (min(next_res) - c) if next_res else 120.0
-            if room >= 28.0:
-                t1, t2, t3 = round(c + 22.0, 2), round(c + 42.0, 2), round(c + 65.0, 2)
-                t2_ok = (room >= 38.0)
-                t3_init = t2_ok and (room >= 55.0) and bull_15m
-                stage = 2 if t2_ok else 1
-                sl_dist = min(28.0, round(22.0 / 2.0, 2)) if stage == 1 else max(10.0, min(28.0, sl_dist))
-                sig = ("CE", "ZN_BO", f"{tag} ({lv:.1f})", c, round(c - sl_dist, 2), t1, t2, t3, stage, t3_init, room)
-                break
-
-        # 4. Major Zone Breakdown (STRICT: room >= 28.0)
+        # 3. Major Zone Breakdown (STRICT: room >= 28.0)
         if bear_5m and c < o and c < ema9_3m and prev1["close"] >= buf_lo and c < buf_lo - 2.0:
             sl_dist = max(16.0, min(23.0, round((max(h, lv) - c) + 3.0, 2)))
             next_sup = [x[1] for x in levels if x[1] < c - 12.0]
