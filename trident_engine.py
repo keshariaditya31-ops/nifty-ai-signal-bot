@@ -114,6 +114,7 @@ def _load_state(today_str):
         "date": today_str,
         "last_bar_ts": None,
         "last_sig_ts": None,
+        "last_exit_was_sl": False,
         "sl_today": 0,
         "open_trade": None,
         "signals_sent": 0,
@@ -232,24 +233,28 @@ def evaluate_trident_live(bars_1m, smart_api=None, dry_run=False):
     bull_15m = (last_b15["close"] > ema20_15m) and (last_b15["close"] >= last_b15["open"])
     bear_15m = (last_b15["close"] < ema20_15m) and (last_b15["close"] <= last_b15["open"])
 
-    # Manage active trade state & send clean exit/trail alerts
+    # Manage active trade state & send clean exit/trail alerts (reply-threaded)
     closed_msg = None
     open_tr = st.get("open_trade")
     if open_tr is not None:
         en = open_tr["entry"]
         side = open_tr["side"]
+        reply_id = open_tr.get("msg_id")
 
         if side == "CE":
             if last_b3["low"] <= open_tr["active_sl"]:
                 px = open_tr["active_sl"]
                 if not open_tr.get("t1_done"):
                     st["sl_today"] = st.get("sl_today", 0) + 1
+                    st["last_exit_was_sl"] = True
                     closed_msg = f"🛑 <b>TRIDENT SL HIT</b> | NIFTY {open_tr['strike']} | Spot: <code>{px:.2f}</code> ({px - en:+.1f} pts)"
                 else:
+                    st["last_exit_was_sl"] = False
                     closed_msg = f"🔒 <b>TRIDENT TRAIL EXIT</b> | NIFTY {open_tr['strike']} | Spot: <code>{px:.2f}</code>"
                 st["open_trade"] = None
             else:
                 if not open_tr.get("t1_done") and last_b3["high"] >= open_tr["t1"]:
+                    st["last_exit_was_sl"] = False
                     if open_tr["active_stage"] == 1:
                         closed_msg = f"✅ <b>TRIDENT T1 FULL BOOK</b> | NIFTY {open_tr['strike']} | Spot: <code>{open_tr['t1']:.2f}</code> (+22.0 pts)"
                         st["open_trade"] = None
@@ -273,12 +278,15 @@ def evaluate_trident_live(bars_1m, smart_api=None, dry_run=False):
                 px = open_tr["active_sl"]
                 if not open_tr.get("t1_done"):
                     st["sl_today"] = st.get("sl_today", 0) + 1
+                    st["last_exit_was_sl"] = True
                     closed_msg = f"🛑 <b>TRIDENT SL HIT</b> | NIFTY {open_tr['strike']} | Spot: <code>{px:.2f}</code> ({en - px:+.1f} pts)"
                 else:
+                    st["last_exit_was_sl"] = False
                     closed_msg = f"🔒 <b>TRIDENT TRAIL EXIT</b> | NIFTY {open_tr['strike']} | Spot: <code>{px:.2f}</code>"
                 st["open_trade"] = None
             else:
                 if not open_tr.get("t1_done") and last_b3["low"] <= open_tr["t1"]:
+                    st["last_exit_was_sl"] = False
                     if open_tr["active_stage"] == 1:
                         closed_msg = f"✅ <b>TRIDENT T1 FULL BOOK</b> | NIFTY {open_tr['strike']} | Spot: <code>{open_tr['t1']:.2f}</code> (+22.0 pts)"
                         st["open_trade"] = None
@@ -299,7 +307,7 @@ def evaluate_trident_live(bars_1m, smart_api=None, dry_run=False):
                     st["open_trade"] = None
 
         if closed_msg and not dry_run:
-            send_telegram_message(closed_msg)
+            send_telegram_message(closed_msg, reply_to_message_id=reply_id)
         _save_state(st)
 
     in_trade_now = st.get("open_trade") is not None
@@ -311,11 +319,6 @@ def evaluate_trident_live(bars_1m, smart_api=None, dry_run=False):
     if t_str < "09:30" or t_str > "14:55":
         _save_state(st)
         return {"status": "IN_TRADE", "update": closed_msg} if in_trade_now else {"status": "OUTSIDE_WINDOW", "time": t_str}
-    # if st.get("last_sig_ts"):
-    #     prev_sig_dt = datetime.strptime(st["last_sig_ts"], "%Y-%m-%d %H:%M:%S")
-    #     if (end_3m - prev_sig_dt).total_seconds() < 1200:
-    #         _save_state(st)
-    #         return {"status": "COOLDOWN"}
 
     b3, prev1, prev2 = bars_3m[-1], bars_3m[-2], bars_3m[-3]
     c, o, h, l = b3["close"], b3["open"], b3["high"], b3["low"]
@@ -401,7 +404,7 @@ def evaluate_trident_live(bars_1m, smart_api=None, dry_run=False):
 
     side, stype, zname, en, sl, t1, t2, t3, stage, t3_init, room = sig
 
-    # IN_TRADE: Block new entry, but send Hold Confirmation if signal is in the same direction
+    # IN_TRADE: Block new entry, but send Hold Confirmation (reply-threaded) if same direction
     if in_trade_now:
         cur_tr = st["open_trade"]
         if side == cur_tr["side"]:
@@ -412,11 +415,21 @@ def evaluate_trident_live(bars_1m, smart_api=None, dry_run=False):
                 f"💡 <i>Hold existing trade with trailed SL — no new entry added.</i>"
             )
             if not dry_run:
-                send_telegram_message(hold_msg)
+                send_telegram_message(hold_msg, reply_to_message_id=cur_tr.get("msg_id"))
             _save_state(st)
             return {"status": "IN_TRADE_HOLD_CONFIRM", "update": hold_msg}
         _save_state(st)
         return {"status": "IN_TRADE", "update": closed_msg}
+
+    # Global 20-minute cooldown (bypassed ONLY if previous trade hit SL)
+    last_sig_ts = st.get("last_sig_ts")
+    last_exit_was_sl = st.get("last_exit_was_sl", False)
+    if last_sig_ts and not last_exit_was_sl:
+        prev_sig_dt = datetime.strptime(last_sig_ts, "%Y-%m-%d %H:%M:%S")
+        if (end_3m - prev_sig_dt).total_seconds() < 1200:
+            _save_state(st)
+            return {"status": "COOLDOWN", "zone": zname}
+
     # 20-minute same zone + side cooldown
     zone_cooldowns = st.setdefault("zone_cooldowns", {})
     zk = f"{zname}|{side}"
@@ -448,13 +461,16 @@ def evaluate_trident_live(bars_1m, smart_api=None, dry_run=False):
         "room": room,
         "t1_done": False,
         "t2_done": False,
+        "msg_id": None,
     }
 
     msg = _format_trident_card(sig_obj, opt_sym, opt_ltp)
     if not dry_run:
-        send_telegram_message(msg)
+        msg_id = send_telegram_message(msg, return_message_id=True)
+        sig_obj["msg_id"] = msg_id
 
     st["last_sig_ts"] = end_3m.strftime("%Y-%m-%d %H:%M:%S")
+    st["last_exit_was_sl"] = False
     st["open_trade"] = sig_obj
     st["signals_sent"] = st.get("signals_sent", 0) + 1
     _save_state(st)

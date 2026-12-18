@@ -45,24 +45,25 @@ def send_telegram_message(text, reply_to_message_id=None, return_message_id=Fals
         return None if return_message_id else False
 
 
-def format_trade_alert(setup, ai_verdict):
+def format_trade_alert(setup, ai_verdict=None):
     snap = setup.get("market_snapshot", {})
-    direction = str(setup.get("direction", "N/A")).upper()
-    setup_type = setup.get("setup_type", "Hybrid Scalp Setup")
-    strike = setup.get("suggested_strike", setup.get("strike", "N/A"))
+    direction = str(setup.get("direction", "CE")).upper()
+    setup_type = setup.get("setup_type", "Setup")
+    strike = str(setup.get("suggested_strike", setup.get("strike", "N/A"))).strip()
     entry_spot = setup.get("entry_spot", setup.get("spot", "N/A"))
     sl_spot = setup.get("stop_loss_spot", setup.get("sl", "N/A"))
     risk_pts = setup.get("risk_points", setup.get("sl_points", "N/A"))
     t1_spot = setup.get("target_1_spot", setup.get("target_1", "N/A"))
     t2_spot = setup.get("target_2_spot", setup.get("target_2", "N/A"))
-    side_emoji = "🟢" if direction == "CE" else "🔴"
+    side_dots = "🟢🟢" if direction == "CE" else "🔴🔴"
 
     return (
-        f"👑 <b>V7.7 | {side_emoji} BUY {strike}</b>\n"
-        f"━━━━━━━━━━━━━━━━━━━━\n"
-        f"📌 <b>Setup:</b> {setup_type}\n"
-        f"📍 <b>Entry:</b> <code>{entry_spot}</code> | 🛑 <b>SL:</b> <code>{sl_spot}</code> ({risk_pts} pts)\n"
-        f"🎯 <b>T1:</b> <code>{t1_spot}</code> | <b>T2:</b> <code>{t2_spot}</code>\n"
-        f"━━━━━━━━━━━━━━━━━━━━\n"
-        f"🕒 <i>{snap.get('timestamp', 'N/A')}</i>"
+        f"{side_dots} <b>BUY {strike}  [V7.7]</b> {side_dots}\n"
+        f"⏱ <i>{snap.get('timestamp', 'N/A')}</i>\n\n"
+        f"▶ <b>OPTION :</b> {strike}\n"
+        f"📊 <b>SPOT   :</b> <code>{entry_spot}</code>\n"
+        f"🛑 <b>SL     :</b> <code>{sl_spot}</code> (-{risk_pts} pts)\n"
+        f"🎯 <b>T1     :</b> <code>{t1_spot}</code>\n"
+        f"🎯 <b>T2     :</b> <code>{t2_spot}</code>\n\n"
+        f"ℹ️ <i>{setup_type}</i>"
     )

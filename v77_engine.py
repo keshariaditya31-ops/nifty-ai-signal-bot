@@ -8,7 +8,7 @@ class V77Engine:
 - Core Setups: 2_SWEEP_RECLAIM (liquidity sweep & fakeout reclaim) + 3_FLIP_RETEST
 - Dynamic Levels: Confirmed S&R Zones (Strength >= 50) + PDH/PDL + Opening Range (09:15-09:45)
 - Active Window: 09:40 - 14:45 IST (14:15 on Tuesday Expiry)
-- Risk Controls: Max 3 SL/day, 30-min same-side SL cooldown, 15-min signal spacing, 1.0R major room check
+- Risk Controls: Max 2 SL/day, 30-min same-side SL cooldown, 20-min signal spacing, 0.85R major room check
     """
 
     VERSION = "V7.7"
@@ -30,6 +30,7 @@ class V77Engine:
         self.max_risk_inr = max_risk_inr
 
         self.cur_date: Optional[str] = None
+        self.persisted_date: Optional[str] = None
         self.triggered_move_ids: set = set()
         self.sl_count_today: int = 0
         self.last_side_sl_dt: Dict[str, Optional[datetime]] = {"CE": None, "PE": None}
@@ -48,6 +49,7 @@ class V77Engine:
             return
         saved_date = state.get("v77_cur_date") or state.get("v83_cur_date")
         if saved_date:
+            self.persisted_date = saved_date
             self.cur_date = saved_date
             self.triggered_move_ids = set(
                 state.get("v77_triggered_move_ids", state.get("v83_triggered_move_ids", []))
@@ -74,7 +76,7 @@ class V77Engine:
         """Export daily deduplication and cooldown state for bot_state.json."""
         return {
             "engine_version": self.VERSION,
-            "v77_cur_date": self.cur_date,
+            "v77_cur_date": self.persisted_date or self.cur_date,
             "v77_triggered_move_ids": sorted(list(self.triggered_move_ids)),
             "v77_sl_count_today": self.sl_count_today,
             "v77_last_signal_dt": (
@@ -98,10 +100,13 @@ class V77Engine:
                 self.prev_day_hi = self.cur_day_hi
                 self.prev_day_lo = self.cur_day_lo
             self.cur_date = date_str
-            self.triggered_move_ids = set()
-            self.sl_count_today = 0
-            self.last_side_sl_dt = {"CE": None, "PE": None}
-            self.last_signal_dt = None
+            # Only wipe daily cooldowns/locks if we truly rolled over past persisted_date
+            if self.persisted_date is None or date_str > self.persisted_date:
+                self.triggered_move_ids = set()
+                self.sl_count_today = 0
+                self.last_side_sl_dt = {"CE": None, "PE": None}
+                self.last_signal_dt = None
+                self.persisted_date = date_str
             self.cur_day_hi = bar["high"]
             self.cur_day_lo = bar["low"]
             self.orb_hi = None
@@ -215,13 +220,12 @@ class V77Engine:
         is_expiry = (day_dt.weekday() == 1)
         cutoff_time = "14:15" if is_expiry else "14:45"
 
-        # if self.sl_count_today >= 3:
-        #     return {"status": "NO_TRADE", "reason": "Daily 3-SL shield active", "score": 0}
+        if self.sl_count_today >= 2:
+            return {"status": "NO_TRADE", "reason": "Daily 2-SL shield active", "score": 0}
         if t_str < "09:40" or t_str > cutoff_time:
             return {"status": "NO_TRADE", "reason": f"Outside active window ({t_str})", "score": 0}
-        # if self.last_signal_dt is not None and (end_dt - self.last_signal_dt).total_seconds() < 900:
-        #     return {"status": "NO_TRADE", "reason": "Min 15m spacing cooldown", "score": 0}
-
+        if self.last_signal_dt is not None and (end_dt - self.last_signal_dt).total_seconds() < 1200:
+            return {"status": "NO_TRADE", "reason": "Min 20m spacing cooldown", "score": 0}
         base_min = self.expiry_score_threshold if is_expiry else self.score_threshold
         min_score = (base_min + 3.0) if t_str < "11:30" else base_min
 

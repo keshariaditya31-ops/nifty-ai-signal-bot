@@ -278,8 +278,9 @@ def track_and_reply_v77_trades(state, spot, now_ist):
         t2 = float(t["t2"])
         reply_id = t.get("msg_id")
 
-        if t.get("sl_hit"):
-            sl_count += 1
+        if t.get("closed"):
+            if t.get("sl_hit"):
+                sl_count += 1
             continue
 
         if side == "CE":
@@ -780,6 +781,18 @@ def run_trident_cloud_step(smart_api, now_ist, state):
             )
             status = res.get("status", "UNKNOWN") if isinstance(res, dict) else str(res)
             _record_engine_health(state, "trident_health", feed_source, status)
+            if status == "SIGNAL" and isinstance(res, dict) and res.get("signal"):
+                sg = res["signal"]
+                state.setdefault("trident_trades_today", []).append({
+                    "time": sg.get("time"),
+                    "side": sg.get("side"),
+                    "strike": sg.get("strike"),
+                    "entry": sg.get("entry"),
+                    "t1_done": False,
+                    "t2_done": False,
+                    "sl_hit": False,
+                    "points_booked": 0.0,
+                })
         else:
             _record_engine_health(state, "trident_health", "NONE", "DATA_FAIL", stale=True)
             notify_health_issue(
