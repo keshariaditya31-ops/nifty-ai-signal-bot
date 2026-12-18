@@ -356,11 +356,12 @@ def track_and_reply_v77_trades(state, spot, now_ist):
 
 
 def format_v77_signal_alert(setup):
-    """Compact, 2-second readable V7.7 Signal Card."""
+    """Compact, 1-second readable V7.7 Signal Card."""
     side = setup["side"]
-    side_emoji = "🟢" if side == "CE" else "🔴"
+    side_dots = "🟢🟢" if side == "CE" else "🔴🔴"
     pattern = setup["pattern"]
     strike = setup["strike"]
+    strike_clean = f"NIFTY {str(strike).replace(' ', '')}"
     entry_spot = setup["spot"]
     sl = setup["sl"]
     sl_pts = setup["sl_points"]
@@ -370,28 +371,18 @@ def format_v77_signal_alert(setup):
     tier = "A+" if score >= 75 else "HC"
     now_str = datetime.now(IST).strftime("%H:%M")
 
-    opt_lvl = setup.get("option_levels")
-    opt_line = ""
-    if opt_lvl:
-        opt_line = (
-            f"\n💎 <b>Option:</b> <code>{opt_lvl['symbol']}</code> (₹{opt_lvl['entry']})\n"
-            f"Opt SL: <code>₹{opt_lvl['sl']}</code> | T1: <code>₹{opt_lvl['t1']}</code> | T2: <code>₹{opt_lvl['t2']}</code>\n"
-        )
-
-    plan = "Book 100% at T1 (1:2 RR)" if setup.get("active_stage", 2) == 1 else "Book 50% at T1 → Trail SL to Cost"
     t1_pts = round(abs(t1 - entry_spot), 0)
     t2_pts = round(abs(t2 - entry_spot), 0)
 
     return (
-        f"👑 <b>V7.7 | {side_emoji} BUY NIFTY {strike}</b>\n"
-        f"━━━━━━━━━━━━━━━━━━━━\n"
-        f"📌 <b>Setup:</b> {pattern}\n"
-        f"📍 <b>Entry:</b> <code>{entry_spot}</code> | 🛑 <b>SL:</b> <code>{sl}</code> ({sl_pts} pts)\n"
-        f"🎯 <b>T1:</b> <code>{t1}</code> (+{t1_pts:.0f}) | <b>T2:</b> <code>{t2}</code> (+{t2_pts:.0f})\n"
-        f"{opt_line}"
-        f"━━━━━━━━━━━━━━━━━━━━\n"
-        f"⚡ <b>Plan:</b> {plan}\n"
-        f"🕒 <i>{now_str} IST | Score: {score}/100 ({tier})</i>"
+        f"{side_dots} <b>BUY {strike}  [V7.7]</b> {side_dots}\n"
+        f"⏱ <i>{now_str} IST  |  Score: {score} ({tier})</i>\n\n"
+        f"▶ <b>OPTION :</b> {strike_clean}\n"
+        f"📊 <b>SPOT   :</b> <code>{entry_spot}</code>\n"
+        f"🛑 <b>SL     :</b> <code>{sl}</code> (-{sl_pts} pts)\n"
+        f"🎯 <b>T1     :</b> <code>{t1}</code> (+{t1_pts:.0f})\n"
+        f"🎯 <b>T2     :</b> <code>{t2}</code> (+{t2_pts:.0f})\n\n"
+        f"ℹ️ <i>{pattern}</i>"
     )
 
 

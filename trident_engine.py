@@ -152,61 +152,38 @@ def _fetch_option_ltp(smart_api, strike, side):
 
 
 def _format_trident_card(sig, opt_sym, opt_ltp):
-    side_emoji = "🟢" if sig["side"] == "CE" else "🔴"
+    side_dots = "🟢🟢" if sig["side"] == "CE" else "🔴🔴"
     setup_map = {
-        "ZN_BN": "Major Support Bounce (3m/5m)",
-        "ZN_RJ": "Major Resistance Rejection (3m/5m)",
-        "ZN_BO": "Major Zone Breakout (5m Trend)",
-        "ZN_BD": "Major Zone Breakdown (5m Trend)",
+        "ZN_BN": "Support Bounce (3m/5m)",
+        "ZN_RJ": "Resistance Rejection (3m/5m)",
+        "ZN_BO": "Zone Breakout (5m Trend)",
+        "ZN_BD": "Zone Breakdown (5m Trend)",
     }
     setup_lbl = setup_map.get(sig["setup"], sig["setup"])
+    strike_clean = f"NIFTY {str(sig['strike']).replace(' ', '')}"
+    sl_pts = abs(sig["entry"] - sig["sl"])
 
-    t1_line = f"🎯 <b>T1:</b> <code>{sig['t1']:.2f}</code> (+22 pts) ✅"
-    if sig["active_stage"] >= 2:
-        t2_line = f"🎯 <b>T2:</b> <code>{sig['t2']:.2f}</code> (+42 pts) ✅"
-    else:
-        t2_line = f"🎯 <s>T2: {sig['t2']:.2f} (+42 pts)</s> ❌"
-
-    if sig.get("t3_init"):
-        t3_line = f"🎯 <b>T3:</b> <code>{sig['t3']:.2f}</code> (+65 pts) ✅"
-    else:
-        t3_line = f"🎯 <s>T3: {sig['t3']:.2f} (+65 pts)</s> ❌ <i>(15m Trail Unlock)</i>"
-
-    opt_block = ""
-    if opt_ltp is not None and opt_ltp > 0:
-        delta = 0.58
-        sl_pts = abs(sig["entry"] - sig["sl"])
-        opt_sl = max(1.0, round(opt_ltp - sl_pts * delta, 1))
-        opt_t1 = round(opt_ltp + 22.0 * delta, 1)
-        opt_t2 = round(opt_ltp + 42.0 * delta, 1)
-        opt_block = (
-            f"\n💎 <b>Option:</b> <code>{opt_sym}</code>\n"
-            f"💵 <b>Est. LTP:</b> <code>₹{opt_ltp:.1f}</code> | <b>Opt SL:</b> <code>₹{opt_sl:.1f}</code> | <b>Opt T1:</b> <code>₹{opt_t1:.1f}</code>"
-            + (f" | <b>T2:</b> <code>₹{opt_t2:.1f}</code>" if sig["active_stage"] >= 2 else "")
-        )
-    else:
-        opt_block = f"\n💎 <b>Strike (1-ITM):</b> <code>{opt_sym}</code>"
-
-    exit_rule = (
-        "Book 100% at T1 (T2/T3 unconfirmed)"
-        if sig["active_stage"] == 1
-        else "Book 50% at T1 -> Trail SL to Cost -> Hold for T2/T3"
+    t2_line = (
+        f"🎯 <b>T2     :</b> <code>{sig['t2']:.2f}</code> (+42)"
+        if sig["active_stage"] >= 2
+        else f"🎯 <s>T2     : {sig['t2']:.2f} (+42)</s> ❌"
+    )
+    t3_line = (
+        f"🎯 <b>T3     :</b> <code>{sig['t3']:.2f}</code> (+65)"
+        if sig.get("t3_init")
+        else f"🎯 <s>T3     : {sig['t3']:.2f} (+65)</s> ❌"
     )
 
     return (
-        f"🔱 <b>NIFTY TRIDENT S&R V1.0</b>\n"
-        f"{side_emoji} <b>BUY NIFTY {sig['strike']}</b> | <i>{sig['time']} IST</i>\n"
-        f"━━━━━━━━━━━━━━━━━━━━━━\n"
-        f"📌 <b>Setup:</b> {setup_lbl}\n"
-        f"🧱 <b>S&R Zone:</b> <code>{sig['zone']}</code> (Room: <code>{sig['room']:.0f} pts</code>)\n"
-        f"📍 <b>Spot Entry:</b> <code>{sig['entry']:.2f}</code>\n"
-        f"🛑 <b>Spot SL:</b> <code>{sig['sl']:.2f}</code> ({abs(sig['entry'] - sig['sl']):.1f} pts)\n"
-        f"{t1_line}\n"
+        f"{side_dots} <b>BUY {sig['strike']}  [TRIDENT]</b> {side_dots}\n"
+        f"⏱ <i>{sig['time']} IST  |  Room: {sig['room']:.0f} pts</i>\n\n"
+        f"▶ <b>OPTION :</b> {strike_clean}\n"
+        f"📊 <b>SPOT   :</b> <code>{sig['entry']:.2f}</code>\n"
+        f"🛑 <b>SL     :</b> <code>{sig['sl']:.2f}</code> (-{sl_pts:.1f} pts)\n"
+        f"🎯 <b>T1     :</b> <code>{sig['t1']:.2f}</code> (+22)\n"
         f"{t2_line}\n"
-        f"{t3_line}"
-        f"{opt_block}\n"
-        f"━━━━━━━━━━━━━━━━━━━━━━\n"
-        f"⚡ <b>Plan:</b> {exit_rule}"
+        f"{t3_line}\n\n"
+        f"ℹ️ <i>{setup_lbl} @ {sig['zone']}</i>"
     )
 
 
