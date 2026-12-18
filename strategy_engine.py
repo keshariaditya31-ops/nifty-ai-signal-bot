@@ -136,7 +136,7 @@ def fetch_candles(smart_api, exchange, token, interval, days_back, allow_backup=
     resp = {}
     last_err = ""
     for attempt in range(3):
-        time.sleep(1.5 + attempt * 1.0)
+        time.sleep(2.5 + attempt * 1.5)
         try:
             resp = smart_api.getCandleData(params)
             if isinstance(resp, dict) and resp.get("status") and resp.get("data"):
@@ -145,13 +145,13 @@ def fetch_candles(smart_api, exchange, token, interval, days_back, allow_backup=
             code = str(resp.get("errorcode", "")) if isinstance(resp, dict) else ""
             last_err = f"{code}:{msg}".strip(":") or "Empty response"
             if ("exceeding access rate" in msg.lower() or not resp.get("data")) and attempt < 2:
-                time.sleep(2.5 * (attempt + 1))
+                time.sleep(4.0 * (attempt + 1))
                 continue
             break
         except Exception as e:
             last_err = str(e)
             if attempt < 2:
-                time.sleep(2.5 * (attempt + 1))
+                time.sleep(4.0 * (attempt + 1))
                 continue
 
     raw = (resp.get("data") if isinstance(resp, dict) else None) or []
