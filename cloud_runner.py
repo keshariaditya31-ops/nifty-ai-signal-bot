@@ -267,7 +267,8 @@ def handle_trading_off_day_heartbeat(now_ist, today_str, state):
 
 def track_and_reply_v77_trades(state, spot, now_ist):
     """Sends native Telegram reply alerts under the original V7.7 signal card on T1/T2/SL hit."""
-    if spot <= 0:
+    hhmm = now_ist.hour * 100 + now_ist.minute
+    if spot <= 0 or hhmm > 1530:
         return 0
     sl_count = 0
     for t in state.get("trades", []):
@@ -375,10 +376,19 @@ def format_v77_signal_alert(setup):
     t1_pts = round(abs(t1 - entry_spot), 0)
     t2_pts = round(abs(t2 - entry_spot), 0)
 
+    opt_line = ""
+    opt = setup.get("option_levels") or {}
+    opt_sl = setup.get("opt_sl") or opt.get("sl")
+    opt_t1 = setup.get("opt_t1") or opt.get("t1")
+    opt_t2 = setup.get("opt_t2") or opt.get("t2")
+    if opt_sl and opt_t1 and opt_t2:
+        opt_line = f"💰 <b>OPT    :</b> SL ₹{opt_sl} | T1 ₹{opt_t1} | T2 ₹{opt_t2}\n"
+
     return (
         f"{side_dots} <b>BUY {strike}  [V7.7]</b> {side_dots}\n"
         f"⏱ <i>{now_str} IST  |  Score: {score} ({tier})</i>\n\n"
         f"▶ <b>OPTION :</b> {strike_clean}\n"
+        f"{opt_line}"
         f"📊 <b>SPOT   :</b> <code>{entry_spot}</code>\n"
         f"🛑 <b>SL     :</b> <code>{sl}</code> (-{sl_pts} pts)\n"
         f"🎯 <b>T1     :</b> <code>{t1}</code> (+{t1_pts:.0f})\n"
@@ -407,17 +417,15 @@ def _format_hourly_health_audit(engine_label, emoji, window_label, spot, h):
 
 
 def maybe_send_hourly_report(now_ist, state, spot):
-    if now_ist.minute > 10:
+    hhmm = now_ist.hour * 100 + now_ist.minute
+    if hhmm < 1130 or hhmm > 1145:
         return
-    hour = now_ist.hour
-    if hour < 10 or hour > 15:
-        return
-    slot_key = f"{hour:02d}:00"
+    slot_key = "11:30"
     if state.get("last_hourly_report_slot") == slot_key:
         return
 
     report_msg = _format_hourly_health_audit(
-        "V7.7", "🛡️", f"{hour - 1:02d}:00 – {hour:02d}:00", spot, state.get("v77_health", _empty_health())
+        "V7.7", "🛡️", "09:15 – 11:30", spot, state.get("v77_health", _empty_health())
     )
     if send_telegram_message(report_msg):
         state["last_hourly_report_slot"] = slot_key
@@ -426,17 +434,15 @@ def maybe_send_hourly_report(now_ist, state, spot):
 
 
 def maybe_send_trident_hourly_report(now_ist, state, spot):
-    if now_ist.minute < 15 or now_ist.minute > 25:
+    hhmm = now_ist.hour * 100 + now_ist.minute
+    if hhmm < 1130 or hhmm > 1145:
         return
-    hour = now_ist.hour
-    if hour < 10 or hour > 15:
-        return
-    slot_key = f"{hour:02d}:15"
+    slot_key = "11:30"
     if state.get("last_trident_hourly_slot") == slot_key:
         return
 
     report_msg = _format_hourly_health_audit(
-        "TRIDENT V1.0", "🔱", f"{hour - 1:02d}:15 – {hour:02d}:15", spot, state.get("trident_health", _empty_health())
+        "TRIDENT V1.0", "🔱", "09:15 – 11:30", spot, state.get("trident_health", _empty_health())
     )
     if send_telegram_message(report_msg):
         state["last_trident_hourly_slot"] = slot_key
@@ -445,7 +451,7 @@ def maybe_send_trident_hourly_report(now_ist, state, spot):
 
 
 def maybe_send_closing_summary(now_ist, state, today_str):
-    """03:15 PM IST Market Close Report — Complete Day Scoreboard for V7.7 + Trident."""
+    """15:15 IST Market Close Report — Complete Day Scoreboard for V7.7 + Trident."""
     hhmm = now_ist.hour * 100 + now_ist.minute
     if hhmm < 1515 or hhmm > 1535 or state.get("closing_summary_sent", False):
         return
@@ -470,7 +476,7 @@ def maybe_send_closing_summary(now_ist, state, today_str):
     tot_net = round(v_net + t_net, 1)
 
     msg = (
-        f"🏁 <b>MARKET CLOSE SUMMARY — {today_str} (03:15 IST)</b>\n"
+        f"🏁 <b>MARKET CLOSE SUMMARY — {today_str} (15:15 IST)</b>\n"
         f"━━━━━━━━━━━━━━━━━━━━\n"
         f"👑 <b>V7.7 Engine</b>\n"
         f"• Trades: <b>{len(v_trades)}</b> | Targets Hit: <b>{v_tgt}</b> | SL Hits: <b>{v_sl}</b>\n"
@@ -678,7 +684,8 @@ def run_single_cloud_check():
         maybe_send_hourly_report(now_ist, state, spot)
         maybe_send_closing_summary(now_ist, state, today_str)
         return
-# V7.7 Active Trade Lock: no new trade while one is open (unless SL hit), and 20-min cooldown
+
+    # V7.7 Active Trade Lock: no new trade while one is open (unless SL hit), and 20-min cooldown
     active_v77 = [t for t in state.get("trades", []) if not t.get("closed") and not t.get("t1_hit") and not t.get("sl_hit")]
     last_sig_iso = state.get("last_signal_time")
     last_v77_was_sl = bool(state.get("trades") and state["trades"][-1].get("sl_hit"))
@@ -696,7 +703,7 @@ def run_single_cloud_check():
             maybe_send_hourly_report(now_ist, state, spot)
             maybe_send_closing_summary(now_ist, state, today_str)
             return
-            
+
     # Send Compact V7.7 Signal Card & save msg_id for reply threading
     alert_msg = format_v77_signal_alert(setup)
     msg_id = send_telegram_message(alert_msg, return_message_id=True)
