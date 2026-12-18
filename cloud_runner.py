@@ -678,7 +678,25 @@ def run_single_cloud_check():
         maybe_send_hourly_report(now_ist, state, spot)
         maybe_send_closing_summary(now_ist, state, today_str)
         return
-
+# V7.7 Active Trade Lock: no new trade while one is open (unless SL hit), and 20-min cooldown
+    active_v77 = [t for t in state.get("trades", []) if not t.get("closed") and not t.get("t1_hit") and not t.get("sl_hit")]
+    last_sig_iso = state.get("last_signal_time")
+    last_v77_was_sl = bool(state.get("trades") and state["trades"][-1].get("sl_hit"))
+    if active_v77:
+        _record_engine_health(state, "v77_health", data_source, "IN_TRADE_LOCK")
+        save_state(state)
+        maybe_send_hourly_report(now_ist, state, spot)
+        maybe_send_closing_summary(now_ist, state, today_str)
+        return
+    if last_sig_iso and not last_v77_was_sl:
+        elapsed = (now_ist - datetime.fromisoformat(last_sig_iso)).total_seconds()
+        if elapsed < 1200:
+            _record_engine_health(state, "v77_health", data_source, "COOLDOWN_20M")
+            save_state(state)
+            maybe_send_hourly_report(now_ist, state, spot)
+            maybe_send_closing_summary(now_ist, state, today_str)
+            return
+            
     # Send Compact V7.7 Signal Card & save msg_id for reply threading
     alert_msg = format_v77_signal_alert(setup)
     msg_id = send_telegram_message(alert_msg, return_message_id=True)
