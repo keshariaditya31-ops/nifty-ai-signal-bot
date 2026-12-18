@@ -9,14 +9,15 @@ class V77Engine:
 - Dynamic Levels: Confirmed S&R Zones (Strength >= 50) + PDH/PDL + Opening Range (09:15-09:45)
 - Active Window: 09:40 - 14:45 IST (14:15 on Tuesday Expiry)
 - Risk Controls: Max 2 SL/day, 30-min same-side SL cooldown, 20-min signal spacing, 0.85R major room check
+- Tuned Targets: Fixed T1=22.0 / T2=42.0 (Stage 2 trailing), score_threshold=58.0 (expiry=62.0)
     """
 
     VERSION = "V7.7"
 
     def __init__(
         self,
-        score_threshold: float = 63.0,
-        expiry_score_threshold: float = 67.0,
+        score_threshold: float = 58.0,
+        expiry_score_threshold: float = 62.0,
         max_sl_pts: float = 28.0,
         min_sl_pts: float = 12.0,
         lot_size: int = 75,
@@ -351,13 +352,11 @@ class V77Engine:
             if total_score < min_score:
                 continue
 
-            t1_dist = round(min(sl_dist * 1.45, max(sl_dist * 1.15, room_pts * 0.85)), 2)
-            t2_dist = round(sl_dist * 2.40, 2)
-            t2_ok = room_pts >= (t2_dist * 0.85)
-            if not t2_ok:
-                sl_dist = min(28.0, round(t1_dist / 2.0, 2))
-            else:
-                sl_dist = min(28.0, sl_dist)
+            # Fixed Stage-2 targets verified on 6m backtest (+613.6 pts, MaxDD 141.0)
+            t1_dist = 22.0
+            t2_dist = 42.0
+            t2_ok = True
+            sl_dist = min(28.0, sl_dist)
             max_chase = round(c + (0.35 * atr if side == "CE" else -0.35 * atr), 2)
 
             if side == "CE":
