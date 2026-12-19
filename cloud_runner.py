@@ -252,6 +252,8 @@ def handle_trading_off_day_heartbeat(now_ist, today_str, state):
 
     if not slot or slot in sent_slots:
         return
+    if now_ist.weekday() >= 5:
+        return
 
     day_type = "Weekend" if now_ist.weekday() >= 5 else "Market Holiday"
     msg = (
